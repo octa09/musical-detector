@@ -66,6 +66,19 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 [hidden]{display:none!important}
 .actions{position:relative}.recmenu{position:absolute;top:calc(100% + 6px);right:0;z-index:20;display:grid;gap:8px;width:min(330px,92vw);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.15)}
 .err-note{color:#d6283b}
+.recgrp{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.linkbtn{background:none;border:0;color:var(--acc);font:600 14px Inter,sans-serif;cursor:pointer;min-height:30px;padding:0 4px}
+#recBar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(4vw,14px);padding-top:max(10px,env(safe-area-inset-top));background:#d6283b;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#recBar[hidden]{display:none}
+#recBar b{font:700 20px Outfit,sans-serif;font-variant-numeric:tabular-nums;min-width:3.2em}
+.rdot{width:12px;height:12px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.rdot{animation:none}}
+.meter{flex:0 1 160px;height:10px;border-radius:6px;background:rgba(255,255,255,.3);overflow:hidden}.meter i{display:block;height:100%;width:0;background:#fff;transition:width .08s}
+.rbnote{font:600 18px Outfit,sans-serif;min-width:3em}.rbmsg{flex:1 1 200px;font-size:14px}
+.rbbtns{display:flex;gap:8px;margin-inline-start:auto}#recBar .btn{min-height:40px;border-color:#fff}#recBar .btn.pri{background:#fff;color:#d6283b}#recBar .btn:not(.pri){background:transparent;color:#fff}
+body.recbusy{padding-top:64px}
+body.recbusy main,body.recbusy .actions>:not(.recgrp),body.recbusy #spForm,body.recbusy #spResBox,body.recbusy #recMic{pointer-events:none;opacity:.4}
+@media(max-width:600px){.rbbtns{width:100%}.rbbtns .btn{flex:1}body.recbusy{padding-top:118px}}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:15px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.25)}#toast.err{background:#d6283b;color:#fff}
 #sp{padding-top:0}
 .inst{border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;background:var(--card)}
@@ -145,6 +158,13 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
 </style></head><body>
 <span id="probe"></span>
 <div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="recBar" hidden>
+  <span class="rdot" aria-hidden="true"></span><b id="rbTime">0:00</b>
+  <div class="meter" title="Nivel de sonido"><i id="rbLvl"></i></div>
+  <span id="rbNote" class="rbnote">—</span>
+  <span id="rbMsg" class="rbmsg"></span>
+  <span class="rbbtns"><button class="btn" id="rbCancel" type="button">Cancelar</button><button class="btn pri" id="rbStop" type="button">■ Detener y analizar</button></span>
+</div>
 <div id="inst" class="instbar" hidden><span id="instTxt">Instala la app para abrirla desde tu pantalla de inicio.</span><button class="btn pri" id="instBtn" hidden>Instalar</button><button class="btn" id="instX" aria-label="Cerrar">✕</button></div>
 <header class="band top">
   <div class="intro">
@@ -153,13 +173,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   </div>
   <div class="actions">
     <span class="btn pri upl">Subir audio<input id="file" type="file" aria-label="Subir audio"></span>
-    <button class="btn rec" id="rec">● Grabar</button>
-    <div id="recMenu" class="recmenu" hidden>
-      <button class="btn pri" id="recSys" type="button">Lo que suena en el computador</button>
-      <button class="btn" id="recMic" type="button">Micrófono (cantar o tocar)</button>
-      <small class="ihint err-note" id="recSysNote" hidden>Tu navegador (Firefox o Safari) no permite grabar el audio de otras pestañas. Abre esta página en Google Chrome o Microsoft Edge para usar esta opción.</small>
-      <small class="ihint">“Lo que suena” graba el audio directo, sin micrófono: sirve aunque uses audífonos. Elige la pestaña donde suena la canción y activa “Compartir audio”.</small>
-    </div>
+    <div class="recgrp"><button class="btn rec" id="rec">● Grabar</button><button class="linkbtn" id="recMic" type="button" hidden>o usar micrófono</button></div>
     <button class="btn" id="spBtn">Buscar canción</button>
     <button class="btn" id="demo">Ejemplo</button>
     <p class="hint desk">También puedes arrastrar un archivo de audio aquí.</p>
@@ -398,7 +412,7 @@ $('#copy').addEventListener('click',async()=>{const txt='Nota\tInicio (s)\tDurac
   try{await navigator.clipboard.writeText(txt);$('#copy').textContent='Copiado'}catch(e){$('#copy').textContent='No se pudo copiar'}setTimeout(()=>$('#copy').textContent='Copiar lista',1600)});
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
-document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');loadFile(e.dataTransfer.files[0])});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');if(rec){toast('Termina la grabación antes de subir otro archivo.');return}loadFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||/INPUT|BUTTON|SUMMARY/.test(e.target.tagName))return;e.preventDefault();if(rec)stopRec();else if(mode)stop();else if(S.buf)play('orig')});
 
 // Instrumental: quitar la voz
@@ -677,16 +691,26 @@ async function startRec0(o={}){
     try{src&&src.connect(an)}catch(err){}
     r.mr=new MediaRecorder(stream,{audioBitsPerSecond:256000});r.mr.ondataavailable=e=>{if(e.data.size)r.chunks.push(e.data)};r.mr.start(250)}
   stream.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(rec===r)stopRec()}));
-  rec=r;toast(useTab?(o.screen?'Grabando lo que suena en el computador. Dale play a la canción.':'Grabando el audio de esta pestaña'):'Grabando…',false,3500);$('#live').hidden=false;$('#rec').classList.add('on');$('#rec').textContent='■ Detener';setStatus(useTab?'Grabando el audio de esta pestaña…':'Grabando…');
+  rec=r;toast(useTab?'Grabando. Dale play a la canción.':'Grabando…',false,3000);recUI(true,r);setStatus(useTab?'Grabando el audio de esta pestaña…':'Grabando…');
   const b=new Float32Array(4096);let last=0;
-  const loop=t=>{if(rec!==r)return;if(t-last>45){last=t;let f=0;if(an){an.getFloatTimeDomainData(b);f=yinLive(b,a.sampleRate)}
-      if(f){const m=69+12*Math.log2(f/440),q=Math.round(m),c=Math.round((m-q)*100);$('#liveN').textContent=nm(q);$('#liveF').textContent=`${f.toFixed(1)} Hz · ${c>0?'+':''}${c} cents`}
-      else{$('#liveN').textContent='…';$('#liveF').textContent=''}
-      const sec=(performance.now()-r.st)/1000;$('#liveT').textContent='Grabando '+fmtRec(sec);
+  r.maxLvl=0;r.heard=false;
+  const loop=t=>{if(rec!==r)return;if(t-last>45){last=t;let f=0,lv=0;if(an){an.getFloatTimeDomainData(b);let e=0;for(let i=0;i<b.length;i++)e+=b[i]*b[i];lv=Math.sqrt(e/b.length);f=yinLive(b,a.sampleRate)}
+      $('#rbLvl').style.width=Math.min(100,Math.sqrt(lv)*260)+'%';
+      $('#rbNote').textContent=f?nm(Math.round(69+12*Math.log2(f/440))):'—';
+      const sec=(performance.now()-r.st)/1000;$('#rbTime').textContent=fmtRec(sec);
+      if(lv>0.004&&!r.heard){r.heard=true;$('#rbMsg').textContent=r.tab?'Recibiendo el sonido. Puedes usar audífonos.':'Recibiendo sonido.'}
+      if(!r.heard&&an&&sec>5)$('#rbMsg').textContent=r.tab?'No llega sonido: dale play a la canción. Si ya suena, cancela y vuelve a grabar activando “Compartir audio”.':'No llega sonido al micrófono: sube el volumen.';
       const lb=$('#lkRec');if(r.fromLink&&lb)lb.textContent='■ Detener y analizar · '+fmtRec(sec)}
     r.raf=requestAnimationFrame(loop)};
   r.raf=requestAnimationFrame(loop);return true;
 }
+function recUI(on,r){
+  document.body.classList.toggle('recbusy',on);$('#recBar').hidden=!on;$('#rec').classList.toggle('on',on);
+  $('#rec').textContent=on?'■ Detener':recLabel();if(on){$('#rbTime').textContent='0:00';$('#rbLvl').style.width='0';$('#rbNote').textContent='—';$('#rbMsg').textContent=r&&r.tab?'Esperando sonido… dale play a la canción.':'Esperando sonido…'}
+}
+const recLabel=()=>canTab()?'● Grabar lo que suena':'● Grabar';
+function cancelRec(){if(!rec)return;const r=rec;rec=null;cancelAnimationFrame(r.raf);try{r.node&&(r.node.port.onmessage=null,r.node.disconnect())}catch(e){}try{r.mr&&r.mr.state!=='inactive'&&r.mr.stop()}catch(e){}
+  r.stream.getTracks().forEach(t=>t.stop());try{r.src&&r.src.disconnect()}catch(e){}try{r.onStop&&r.onStop()}catch(e){}recUI(false);setStatus('Grabación cancelada.');toast('Grabación cancelada.')}
 // Mejora la grabación: quita el silencio del inicio y del final, el zumbido grave del micrófono y ajusta el volumen
 function polish(buf,mic){
   const sr=buf.sampleRate,ch=[0,1].map(c=>buf.getChannelData(Math.min(c,buf.numberOfChannels-1))),n=buf.length,blk=Math.round(sr*0.02);
@@ -701,7 +725,7 @@ function polish(buf,mic){
 }
 async function stopRec(){
   if(!rec)return;const r=rec;rec=null;cancelAnimationFrame(r.raf);
-  $('#rec').classList.remove('on');$('#rec').textContent='● Grabar';$('#live').hidden=true;setStatus('Procesando grabación…');
+  recUI(false);setStatus('Procesando grabación…');
   try{r.onStop&&r.onStop()}catch(e){}
   let buf=null;
   try{
@@ -713,11 +737,13 @@ async function stopRec(){
   r.stream.getTracks().forEach(t=>t.stop());try{r.src&&r.src.disconnect()}catch(e){}
   if(!buf){setStatus('La grabación quedó vacía o muy corta. Intenta de nuevo.',true);return}
   await useBuffer(polish(buf,!r.tab),r.name+' ('+new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})+')');
+  document.querySelector('.stage').scrollIntoView({behavior:'smooth',block:'start'});
 }
-$('#rec').addEventListener('click',()=>{if(rec){stopRec();return}if(isDesk()){if(!canTab()){$('#recSys').disabled=true;$('#recSysNote').hidden=false}$('#recMenu').hidden=!$('#recMenu').hidden;return}startRec()});
-$('#recSys').addEventListener('click',()=>{$('#recMenu').hidden=true;startRec({tab:true,screen:true,name:'Grabación'})});
-$('#recMic').addEventListener('click',()=>{$('#recMenu').hidden=true;startRec()});
-document.addEventListener('click',e=>{if(!e.target.closest('#recMenu,#rec'))$('#recMenu').hidden=true});
+$('#rec').textContent=recLabel();$('#recMic').hidden=!canTab();
+$('#rec').addEventListener('click',()=>{if(rec){stopRec();return}if(canTab())startRec({tab:true,screen:true,name:'Grabación'});
+  else{if(isDesk())toast('En este navegador solo se puede grabar con el micrófono. Para grabar el audio directo (con audífonos), abre la app en Chrome o Edge.',false,7000);startRec()}});
+$('#recMic').addEventListener('click',()=>{if(!rec)startRec()});
+$('#rbStop').addEventListener('click',()=>stopRec());$('#rbCancel').addEventListener('click',cancelRec);
 
 // Búsqueda de canciones: catálogo de Apple Music (vistas previas de 30 s)
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
