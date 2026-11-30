@@ -261,6 +261,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
       <summary>Ajustes de detección</summary>
       <div class="set">
         <div><label for="sens">Sensibilidad <span id="vSens">60</span></label><input id="sens" type="range" min="0" max="100" value="60"><small>Súbela si se pierden notas suaves; bájala si aparecen notas por ruido de fondo.</small></div>
+        <div><label class="chk" style="margin:0"><input type="checkbox" id="legato" checked> Unir las notas en una melodía continua</label><small>Quita cortes y notas sueltas para que la melodía se lea y suene de corrido (no aplica al modo “Todas las notas”).</small></div>
         <div><label for="minD">Duración mínima de nota <span id="vMin">90</span> ms</label><input id="minD" type="range" min="30" max="300" step="10" value="90"><small>Las notas más cortas que esto se descartan. Súbela si salen notas “fantasma”.</small></div>
       </div>
     </details>
@@ -378,10 +379,26 @@ function hlKb(){
   const key=on.join(',');if(key===S.kbOn)return;S.kbOn=key;
   document.querySelectorAll('#kb .on').forEach(e=>e.classList.remove('on'));on.forEach(m=>{const e=document.querySelector('#kb [data-m="'+m+'"]');if(e)e.classList.add('on')});
 }
+// Melodía continua: quita cortes y notas sueltas para que las notas se unan como se escucha la melodía
+function legato(ns){
+  ns=ns.map(n=>({...n})).sort((a,b)=>a.t-b.t);if(ns.length<2)return ns;
+  // 1) notas que se solapan: la anterior termina cuando empieza la siguiente
+  for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1];if(a.t+a.d>b.t)a.d=Math.max(0.03,b.t-a.t)}
+  // 2) notas sueltas muy cortas entre dos notas parecidas (saltos falsos de octava o ruido)
+  for(let k=0;k<3;k++)for(let i=1;i<ns.length-1;i++){const p=ns[i-1],n=ns[i],q=ns[i+1];
+    if(n.d<0.12&&Math.abs(p.midi-q.midi)<=2&&Math.abs(n.midi-p.midi)>=5){if(p.midi===q.midi&&q.t-(n.t+n.d)<0.05){p.d=q.t+q.d-p.t;ns.splice(i,2)}else{p.d=n.t+n.d-p.t;ns.splice(i,1)}i--}}
+  for(let i=1;i<ns.length;i++){const p=ns[i-1],n=ns[i];if(n.d<0.07&&n.t-(p.t+p.d)<0.05){p.d=n.t+n.d-p.t;ns.splice(i,1);i--}}
+  // 3) fragmentos de la misma nota separados por un corte mínimo → una sola nota
+  for(let i=1;i<ns.length;i++){const p=ns[i-1],n=ns[i],gap=n.t-(p.t+p.d);if(n.midi===p.midi&&gap<0.045&&(n.d<0.15||p.d<0.15)){p.d=n.t+n.d-p.t;ns.splice(i,1);i--}}
+  // 4) rellena los huecos cortos: cada nota dura hasta que empieza la siguiente (los silencios largos se respetan)
+  for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1],gap=b.t-(a.t+a.d);if(gap>0&&gap<0.4)a.d=b.t-a.t}
+  return ns;
+}
 function resegment(){if(!S.A)return;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,minD);S.mm=r.mt;S.tun=r.tun;S.autoInstr=detectInstr(S.A,r.notes,r.mt);
   if(S.det!=='classic'&&S.bp){const thr=0.06+0.34*(1-sens);let ns=S.bp.filter(n=>n.a>=thr&&n.d>=minD*0.8).map(n=>({...n}));if(S.det==='melody')ns=skyline(ns);
     ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
   else S.notes=r.notes;
+  if(S.det!=='all'&&$('#legato').checked)S.notes=legato(S.notes);
   S.sel=-1;render();instUI();if(curInstr())sample(curInstr(),60);if(S.A&&!rec)setStatus(S.notes.length+(S.det==='all'?' notas (con acordes)':' notas')+(S.det!=='classic'&&S.bp?' · detectadas con IA':''))}
 function render(){
   const N=S.notes;
@@ -445,7 +462,7 @@ function sample(inst,m){m=clampM(m);const k=inst+'|'+m;if(!smp.has(k))smp.set(k,
   for(const b of SF){try{const r=await fetch(b+inst+'-mp3/'+f);if(r.ok)return await decode(await r.arrayBuffer())}catch(e){}}smp.delete(k);return null})());return smp.get(k)}
 async function loadSet(inst,midis){const out=new Map();await Promise.all([...new Set(midis.map(clampM))].map(async m=>out.set(m,await sample(inst,m))));return out}
 function playSample(ctx,buf,when,d,inst,dest,vol=0.85){
-  const s=ctx.createBufferSource(),g=ctx.createGain(),rel=/violin|cello|flute|trumpet|sax|choir/.test(inst)?0.12:0.35;s.buffer=buf;s.connect(g);g.connect(dest||ctx.destination);
+  const s=ctx.createBufferSource(),g=ctx.createGain(),rel=/violin|cello|flute|trumpet|sax|choir/.test(inst)?0.09:0.3;s.buffer=buf;s.connect(g);g.connect(dest||ctx.destination);
   g.gain.setValueAtTime(vol,when);g.gain.setValueAtTime(vol,when+Math.max(0.03,d));g.gain.linearRampToValueAtTime(0,when+d+rel);
   s.start(when,0,Math.min(buf.duration,d+rel+0.05));return s}
 // Reconoce el instrumento por cómo suenan las notas: ataque, cómo se apagan, vibrato y brillo del sonido
@@ -499,6 +516,7 @@ const setNot=v=>{notation=v;S.kbOn=null;$('#nEs').classList.toggle('on',v==='es'
 $('#nEs').addEventListener('click',()=>setNot('es'));$('#nEn').addEventListener('click',()=>setNot('en'));
 $('#dm_melody').addEventListener('click',()=>setDet('melody'));$('#dm_all').addEventListener('click',()=>setDet('all'));$('#dm_classic').addEventListener('click',()=>setDet('classic'));
 $('#spdSel').addEventListener('change',e=>{S.spd=+e.target.value;if(mode==='notes')play('notes')});
+$('#legato').addEventListener('change',()=>resegment());
 $('#sens').addEventListener('input',e=>{$('#vSens').textContent=e.target.value;resegment()});
 $('#minD').addEventListener('input',e=>{$('#vMin').textContent=e.target.value;resegment()});
 $('#copy').addEventListener('click',async()=>{const txt='Nota\tInicio (s)\tDuración (s)\n'+S.notes.map(n=>`${nm(n.midi)}\t${n.t.toFixed(2)}\t${n.d.toFixed(2)}`).join('\n');
