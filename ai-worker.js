@@ -103,14 +103,14 @@ function pitchTrack(x,onProg){
   const {sr,N,hop,NF,fmin,bins,cb}=PT,fft=makeFFT(NF),kmax=Math.floor(5000/sr*NF),n=Math.max(0,Math.floor((x.length-N)/hop)+1);
   const win=new Float64Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
   const re=new Float64Array(NF),im=new Float64Array(NF),lm=new Float64Array(kmax+1),plm=new Float64Array(kmax+1),sal=new Float64Array(bins);
-  const rms=new Float32Array(n),rs=new Float32Array(n),flux=new Float32Array(n),cands=new Array(n);
+  const rms=new Float32Array(n),rs=new Float32Array(n),flux=new Float32Array(n),cen=new Float32Array(n),cands=new Array(n);
   const hw=[];for(let h=1;h<=10;h++)hw.push(Math.pow(0.8,h-1));
   for(let i=0;i<n;i++){
     const o=i*hop;let e=0;re.fill(0);im.fill(0);
     for(let j=0;j<N;j++){const v=x[o+j];e+=v*v;re[j]=v*win[j]}rms[i]=Math.sqrt(e/N);
     let es=0;for(let j=N/2-128;j<N/2+128;j++)es+=x[o+j]*x[o+j];rs[i]=Math.sqrt(es/256);
     fft(re,im,false);let mx=0;
-    for(let k=0;k<=kmax;k++){const m=Math.hypot(re[k],im[k]);lm[k]=m;if(m>mx)mx=m}
+    let cw=0,cs0=0;for(let k=0;k<=kmax;k++){const m=Math.hypot(re[k],im[k]);lm[k]=m;if(m>mx)mx=m;cw+=k*m;cs0+=m}cen[i]=cs0>0?cw/cs0*sr/NF:0;
     // flujo espectral (para detectar ataques de notas)
     let fl=0;for(let k=2;k<=kmax;k++){const a=Math.log(1+100*lm[k]),d=a-plm[k];if(d>0)fl+=d;plm[k]=a}flux[i]=fl;
     cands[i]=[];if(mx<1e-6)continue;
@@ -124,7 +124,9 @@ function pitchTrack(x,onProg){
     for(const [f,a] of pk)for(let h=1;h<=10;h++){const f0=f/h;if(f0<fmin)break;const b=1200*Math.log2(f0/fmin)/cb;if(b>=bins+10)continue;
       const c=Math.round(b);for(let q=c-10;q<=c+10;q++){if(q<0||q>=bins)continue;const d=Math.abs(q-b);if(d>=10)continue;const w=Math.cos(Math.PI/2*d/10);sal[q]+=w*w*hw[h-1]*a}}
     let smx=0;for(let q=0;q<bins;q++)if(sal[q]>smx)smx=sal[q];
-    const cs=[];for(let q=1;q<bins-1;q++)if(sal[q]>sal[q-1]&&sal[q]>=sal[q+1]&&sal[q]>smx*0.25){const a=sal[q-1],b=sal[q],c=sal[q+1],den=a-2*b+c,p=den?0.5*(a-c)/den:0;cs.push([fmin*2**((q+p)*cb/1200),b])}
+    const cs=[],pmx=pk.length?pk[0][1]:1;for(let q=1;q<bins-1;q++)if(sal[q]>sal[q-1]&&sal[q]>=sal[q+1]&&sal[q]>smx*0.25){const a=sal[q-1],b=sal[q],c=sal[q+1],den=a-2*b+c,p=den?0.5*(a-c)/den:0,f=fmin*2**((q+p)*cb/1200);
+      // si no hay energía en la propia fundamental, probablemente es una octava falsa (sub-armónico)
+      let fa=0;for(const [pf,pa] of pk)if(Math.abs(pf/f-1)<0.03&&pa>fa)fa=pa;cs.push([f,fa>=pmx*0.06?b:b*0.55])}
     cs.sort((a,b)=>b[1]-a[1]);if(cs.length>5)cs.length=5;cands[i]=cs;
     if(onProg&&i%400===0)onProg(i/n);
   }
@@ -141,7 +143,7 @@ function pitchTrack(x,onProg){
     let a=0,last=cost[cost.length-1];for(let q=1;q<last.length;q++)if(last[q]<last[a])a=q;
     for(let t=j-1;t>=i;t--){f0[t]=cands[t][a][0];sl[t]=cands[t][a][1];a=back[t-i][a]}
     i=j}
-  return {f0,sal:sl,rms,rs,flux,hop:hop/sr,off:N/2/sr};
+  return {f0,sal:sl,rms,rs,flux,cen,hop:hop/sr,off:N/2/sr};
 }
 
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
@@ -187,7 +189,7 @@ onmessage=async e=>{
       const a=vL.slice(),b=vR.slice();postMessage({type:'done',vL:a,vR:b},[a.buffer,b.buffer]);
     }else if(d.type==='pitch'){
       const r=pitchTrack(d.x,p=>say('Analizando notas… '+Math.round(p*100)+'%'));
-      postMessage({type:'done',...r},[r.f0.buffer,r.sal.buffer,r.rms.buffer,r.rs.buffer,r.flux.buffer]);
+      postMessage({type:'done',...r},[r.f0.buffer,r.sal.buffer,r.rms.buffer,r.rs.buffer,r.flux.buffer,r.cen.buffer]);
     }else if(d.type==='spec'){
       const [oL,oR]=await separateSpec(d.L,d.R,d.sr,d.amount,p=>say((d.label||'Quitando la voz…')+' '+Math.round(p*100)+'%'));
       postMessage({type:'done',oL,oR},[oL.buffer,oR.buffer]);
