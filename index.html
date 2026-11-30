@@ -89,6 +89,20 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 body.recbusy{padding-top:64px}
 body.recbusy main,body.recbusy .actions>:not(.recgrp),body.recbusy #spForm,body.recbusy #spResBox,body.recbusy #recMic{pointer-events:none;opacity:.4}
 @media(max-width:600px){.rbbtns{width:100%}.rbbtns .btn{flex:1}body.recbusy{padding-top:118px}}
+body.locked>:not(#auth):not(#toast):not(#probe){display:none!important}
+#auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(160deg,var(--soft),var(--bg) 60%)}
+.acard{width:min(420px,100%);display:grid;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:26px 22px;box-shadow:0 20px 50px rgba(0,0,0,.08)}
+.abrand{margin:0;color:var(--acc);font:700 15px Outfit,sans-serif}.acard h2{font-size:28px}
+.atabs{width:100%}.atabs button{flex:1}
+.acard label{display:grid;gap:5px;font-size:14px;color:var(--mut)}
+.acard input[type=email],.acard input[type=password],.acard input[type=text]{font:16px Inter,sans-serif;min-height:46px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.ashow{display:flex!important;grid-auto-flow:column;align-items:center;gap:8px!important;justify-content:start}.ashow input{width:18px;height:18px;accent-color:var(--acc)}
+.amsg{margin:0;font-size:14px;color:var(--mut);min-height:1.2em}.amsg.err{color:#d6283b}
+.ago{min-height:50px;font-size:17px}
+.ubar{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);flex-basis:100%;justify-content:flex-end}
+.lrow{display:flex;gap:8px;align-items:stretch;margin-top:8px}.lopen{flex:1;text-align:start;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:52px}
+.lopen:hover{border-color:var(--acc)}.lopen b{display:block}.lopen small{color:var(--mut)}
+@media(max-width:600px){.ubar{justify-content:space-between;grid-column:1/-1}}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:15px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.25)}#toast.err{background:#d6283b;color:#fff}
 #sp{padding-top:0}
 .inst{border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;background:var(--card)}
@@ -167,6 +181,22 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
 @media(hover:none){.desk.keys{display:none}}
 </style></head><body>
 <span id="probe"></span>
+<div id="auth" hidden>
+  <form id="aForm" class="acard" novalidate>
+    <p class="abrand">Detector de notas</p>
+    <h2 id="aTitle">Inicia sesión</h2>
+    <div id="aTabs" class="seg atabs"><button type="button" id="aTabL" class="on">Iniciar sesión</button><button type="button" id="aTabS">Crear cuenta</button></div>
+    <label id="aEmailRow">Correo electrónico<input id="aEmail" type="email" autocomplete="email" inputmode="email" placeholder="tu@correo.com" required></label>
+    <label id="aPassRow">Contraseña<input id="aPass" type="password" autocomplete="current-password" minlength="6" placeholder="Mínimo 6 caracteres"></label>
+    <label id="aPass2Row" hidden>Repite la contraseña<input id="aPass2" type="password" autocomplete="new-password" minlength="6"></label>
+    <label class="ashow"><input type="checkbox" id="aShow"> Mostrar contraseña</label>
+    <p id="aMsg" class="amsg" role="alert"></p>
+    <button class="btn pri ago" id="aGo" type="submit">Entrar</button>
+    <button class="linkbtn" id="aForgot" type="button">¿Olvidaste tu contraseña?</button>
+    <button class="linkbtn" id="aBack" type="button" hidden>← Volver a iniciar sesión</button>
+    <div id="aSetup" class="amsg" hidden>La app todavía no está conectada al servicio de cuentas. El dueño debe crear el proyecto en Supabase y completar <b>config.js</b> con la URL y la clave pública.</div>
+  </form>
+</div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="recBar" hidden>
   <span class="rdot" aria-hidden="true"></span><b id="rbTime">0:00</b>
@@ -183,11 +213,17 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   </div>
   <div class="actions">
     <span class="btn pri upl">Subir audio<input id="file" type="file" aria-label="Subir audio"></span>
+    <div class="ubar" id="uBar" hidden><span id="uMail"></span><button class="linkbtn" id="uOut" type="button">Cerrar sesión</button></div>
+    <button class="btn" id="libBtn" type="button">Mis canciones <span id="libCount"></span></button>
     <div class="recgrp"><button class="btn rec" id="rec">● Grabar</button><button class="linkbtn" id="recMic" type="button" hidden>o usar micrófono</button></div>
     <button class="btn" id="spBtn">Buscar canción</button>
     <p class="hint desk">También puedes arrastrar un archivo de audio aquí.</p>
   </div>
 </header>
+<section id="lib" class="band" hidden>
+  <div class="sppanel"><div class="bar" style="justify-content:space-between"><h2 style="margin:0">Mis canciones</h2><button class="btn" id="libX" aria-label="Cerrar">✕</button></div>
+    <p class="spmsg">Tu espacio privado: solo tú puedes ver y abrir estas canciones.</p><div id="libList"></div></div>
+</section>
 <section id="sp" class="band" hidden>
   <div class="sppanel">
     <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Buscar canción</h2><button class="btn" id="spX" aria-label="Cerrar">✕</button></div>
@@ -200,7 +236,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
 </section>
 <main class="band layout">
   <div class="stage">
-    <div class="meta"><span id="fname">Sin audio</span><span id="status">Listo</span></div><div id="prog" hidden><i></i></div>
+    <div class="meta"><span id="fname">Sin audio</span><button class="linkbtn" id="saveBtn" type="button" hidden>Guardar en mis canciones</button><span id="status">Listo</span></div><div id="prog" hidden><i></i></div>
     <div id="roll"><div id="rollIn"><canvas id="cv"></canvas></div><div id="live" hidden><b id="liveN">…</b><span id="liveT">Grabando 0:00</span><small id="liveF"></small></div></div>
     <div id="kb" aria-hidden="true"></div>
     <div class="transport">
@@ -271,6 +307,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     <p class="note">Funciona mejor con melodías de una sola voz y poco ruido. Con canciones completas (acordes, batería, varios instrumentos) detecta solo el sonido dominante y puede equivocarse. Con “Buscar canción” puedes escribir el nombre o pegar un enlace (YouTube, Spotify, Audiomack, SoundCloud…); en Android también puedes compartir el enlace a “Notas”. Con “Grabar” cantas o tocas directo al micrófono; al detener, se analiza la grabación. En Android, con la app instalada, puedes compartir un audio desde WhatsApp u otra app y elegir “Notas”.</p>
   </aside>
 </main>
+<script src="config.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -543,11 +580,11 @@ async function pick(i,scroll){S.sel=i;const n=S.notes[i];render();if(scroll&&S.g
     s.buffer=S.buf;s.connect(g);g.connect(a.destination);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(1,st+.012);g.gain.setValueAtTime(1,st+d-.05);g.gain.linearRampToValueAtTime(0,st+d);
     s.start(st,Math.max(0,n.t-.02),d+.02)}}
 // Carga de audio
-async function useBuffer(buf,name){stop();S.track=S.trackNext||guessTrack(name);S.trackNext=null;S.buf=buf;S.name=name;S.dur=buf.duration;resetSong();S.A=null;S.mm=null;S.notes=[];$('#fname').textContent=name;setStatus('Preparando audio…');render();
+async function useBuffer(buf,name){stop();S.track=S.trackNext||guessTrack(name);S.trackNext=null;S.file=S.fileNext||null;S.fileNext=null;S.savedId=null;if(typeof user!=='undefined'&&user){$('#saveBtn').hidden=false;$('#saveBtn').textContent='Guardar en mis canciones'}S.buf=buf;S.name=name;S.dur=buf.duration;resetSong();S.A=null;S.mm=null;S.notes=[];$('#fname').textContent=name;setStatus('Preparando audio…');render();
   if(buf.duration>600)setStatus('Audio largo: el análisis puede tardar un poco…');
   S.bp=null;S.detSrc=null;S.detLbl=null;const x=await toMono(buf);S.A=await analyze(x);resegment();setStatus(S.notes.length+' notas detectadas');wrap.scrollLeft=0;
   if(S.det!=='classic'){if(S.srcMode==='voice')await runVoice();else await runAI(buf)}}
-async function loadFile(f){if(!f)return;setStatus('Leyendo '+f.name+'…');
+async function loadFile(f){if(!f)return;setStatus('Leyendo '+f.name+'…');S.fileNext=f;
   try{const buf=await decode(await f.arrayBuffer());await useBuffer(buf,f.name)}catch(e){setStatus('No pude leer ese archivo. Prueba con MP3, WAV, M4A, OGG o un video MP4.',true)}}
 $('#file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
 $('#pOrig').addEventListener('click',()=>play('orig'));$('#pNotes').addEventListener('click',()=>mode==='notes'?stop():play('notes'));
@@ -1063,7 +1100,112 @@ $('#instBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.pr
 $('#instX').addEventListener('click',()=>{$('#inst').hidden=true;try{localStorage.setItem('instX','1')}catch(e){}});
 addEventListener('appinstalled',()=>{$('#inst').hidden=true});
 if((matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{S.colors=null;draw()}),matchMedia('(min-width:980px)')).matches)$('#adj').open=true;
-resetSong();render();setStatus('Sube, graba o busca una canción para empezar');sharedFile();
+// ---- Cuentas (Supabase): inicio de sesión, crear cuenta y espacio privado "Mis canciones" ----
+const CFG=window.NOTAS_CONFIG||{};let sb=null,user=null,authMode='login';
+const AERR=e=>{const m=String(e&&e.message||e||'');
+  if(/Invalid login credentials/i.test(m))return 'Correo o contraseña incorrectos.';
+  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo: abre el mensaje que te enviamos y toca el enlace.';
+  if(/already registered|already been registered|User already/i.test(m))return 'Ya existe una cuenta con ese correo. Inicia sesión.';
+  if(/Password should be at least/i.test(m))return 'La contraseña debe tener al menos 6 caracteres.';
+  if(/valid email|invalid format|Unable to validate email/i.test(m))return 'Ese correo no parece válido.';
+  if(/rate limit|too many/i.test(m))return 'Demasiados intentos. Espera un momento y vuelve a probar.';
+  if(/Failed to fetch|NetworkError|network/i.test(m))return 'No hay conexión con el servidor. Revisa tu internet.';
+  return 'No se pudo completar ('+m+').'};
+function showAuth(mode,msg){
+  authMode=mode;document.body.classList.add('locked');$('#auth').hidden=false;
+  const T={login:['Inicia sesión','Entrar'],signup:['Crea tu cuenta','Crear cuenta'],forgot:['Recupera tu contraseña','Enviar enlace'],newpass:['Elige una contraseña nueva','Guardar contraseña'],setup:['Falta conectar las cuentas',''],error:['Sin conexión','Reintentar']}[mode];
+  $('#aTitle').textContent=T[0];$('#aGo').textContent=T[1];$('#aGo').hidden=!T[1];
+  $('#aEmailRow').hidden=!['login','signup','forgot'].includes(mode);$('#aPassRow').hidden=!['login','signup','newpass'].includes(mode);$('#aPass2Row').hidden=!['signup','newpass'].includes(mode);
+  $('#aPass').autocomplete=mode==='login'?'current-password':'new-password';
+  $('#aTabs').hidden=!['login','signup'].includes(mode);$('#aTabL').classList.toggle('on',mode==='login');$('#aTabS').classList.toggle('on',mode==='signup');
+  $('#aForgot').hidden=mode!=='login';$('#aBack').hidden=!['forgot'].includes(mode);
+  $('#aSetup').hidden=mode!=='setup';
+  aMsg(msg||(mode==='signup'?'Usa tu correo y elige una contraseña (mínimo 6 caracteres). Con ellos entrarás las próximas veces.':mode==='forgot'?'Te enviaremos un correo con un enlace para crear una contraseña nueva.':''),false);
+}
+function aMsg(t,err){const m=$('#aMsg');m.textContent=t||'';m.classList.toggle('err',!!err)}
+function setUser(u){
+  const was=user&&user.id;user=u||null;
+  if(user){document.body.classList.remove('locked');$('#auth').hidden=true;$('#uMail').textContent=user.email;$('#uBar').hidden=false;$('#saveBtn').hidden=!S.buf;if(was!==user.id)loadLib()}
+  else{$('#uBar').hidden=true;showAuth('login')}
+}
+async function initAuth(){
+  if(!CFG.supabaseUrl||!CFG.supabaseKey){document.body.classList.remove('locked');$('#auth').hidden=true;$('#libBtn').hidden=true;return}
+  try{const m=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=m.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}
+  catch(e){showAuth('error','No se pudo conectar con el servidor de cuentas. Revisa tu internet y toca Reintentar.');return}
+  sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='PASSWORD_RECOVERY'){user=sess&&sess.user;showAuth('newpass');return}if(authMode==='newpass'&&ev!=='SIGNED_OUT')return;setUser(sess&&sess.user)});
+  const {data}=await sb.auth.getSession();if(authMode!=='newpass')setUser(data&&data.session&&data.session.user);
+}
+async function authGo(e){
+  e&&e.preventDefault();if(authMode==='setup')return;if(authMode==='error'){initAuth();return}
+  const email=$('#aEmail').value.trim(),p1=$('#aPass').value,p2=$('#aPass2').value,go=$('#aGo');
+  if(['login','signup','forgot'].includes(authMode)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){aMsg('Escribe un correo válido.',true);$('#aEmail').focus();return}
+  if(['login','signup','newpass'].includes(authMode)&&p1.length<6){aMsg('La contraseña debe tener al menos 6 caracteres.',true);$('#aPass').focus();return}
+  if(['signup','newpass'].includes(authMode)&&p1!==p2){aMsg('Las contraseñas no coinciden.',true);$('#aPass2').focus();return}
+  go.disabled=true;aMsg('Un momento…');
+  try{
+    if(authMode==='login'){const {error}=await sb.auth.signInWithPassword({email,password:p1});if(error)throw error}
+    else if(authMode==='signup'){const {data,error}=await sb.auth.signUp({email,password:p1,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+      if(data&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length)throw new Error('User already registered');
+      if(!data.session){showAuth('login','Cuenta creada. Te enviamos un correo a '+email+': ábrelo y toca el enlace para confirmarla. Después inicia sesión aquí con tu correo y contraseña.');$('#aEmail').value=email}}
+    else if(authMode==='forgot'){const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;aMsg('Listo: revisa tu correo y abre el enlace para crear una contraseña nueva.')}
+    else if(authMode==='newpass'){const {error}=await sb.auth.updateUser({password:p1});if(error)throw error;authMode='login';const {data}=await sb.auth.getSession();setUser(data.session&&data.session.user);toast('Contraseña actualizada.')}
+  }catch(err){aMsg(AERR(err),true)}
+  go.disabled=false;
+}
+async function logout(){if(rec)cancelRec();stop();try{await sb.auth.signOut()}catch(e){}try{location.hash=''}catch(e){}location.reload()}
+// ---- Mis canciones ----
+async function stereoAt(buf,sr){if(buf.sampleRate<=sr&&buf.numberOfChannels<=2)return buf;const oc=new OfflineAudioContext(2,Math.ceil(buf.duration*sr),sr),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start();return oc.startRendering()}
+const fmtDate=d=>new Date(d).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'});
+async function loadLib(){
+  if(!sb||!user)return;const box=$('#libList');box.innerHTML='<p class="spmsg">Cargando…</p>';
+  const {data,error}=await sb.from('canciones').select('id,nombre,ruta,duracion,creado').order('creado',{ascending:false});
+  if(error){box.innerHTML=`<p class="spmsg err-note">No pude cargar tus canciones (${esc(error.message)}). Si es la primera vez, revisa que corriste supabase-setup.sql.</p>`;return}
+  S.lib=data||[];$('#libCount').textContent=S.lib.length?`(${S.lib.length})`:'';
+  box.innerHTML=S.lib.length?S.lib.map((r,i)=>`<div class="lrow"><button class="lopen" data-i="${i}"><b>${esc(r.nombre)}</b><small>${fmtDate(r.creado)}${r.duracion?' · '+fmtT(r.duracion):''}</small></button><button class="btn ldel" data-i="${i}" aria-label="Borrar ${esc(r.nombre)}">Borrar</button></div>`).join('')
+    :'<p class="spmsg">Aún no guardas canciones. Carga o graba una y toca “Guardar en mis canciones”.</p>';
+}
+async function saveSong(){
+  if(!sb||!user||!S.buf)return;const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Guardando…';
+  try{
+    if(S.savedId){const {error}=await sb.from('canciones').update({notas:S.notes.slice(0,8000),letra:S.lyrView||null}).eq('id',S.savedId);if(error)throw error;toast('Cambios guardados en tus canciones.')}
+    else{
+      let blob,ext;if(S.file){blob=S.file;ext=((S.file.name.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||'audio').toLowerCase()}else{blob=wav(await stereoAt(S.buf,32000));ext='wav'}
+      if(blob.size>50*1024*1024)throw new Error('El archivo pesa más de 50 MB; no se puede guardar.');
+      const id=crypto.randomUUID(),ruta=`${user.id}/${id}.${ext}`;
+      const up=await sb.storage.from('canciones').upload(ruta,blob,{contentType:blob.type||'application/octet-stream',upsert:false});if(up.error)throw up.error;
+      const {error}=await sb.from('canciones').insert({id,nombre:(S.name||'Canción').slice(0,120),ruta,duracion:S.dur,notas:S.notes.slice(0,8000),letra:S.lyrView||null});
+      if(error){await sb.storage.from('canciones').remove([ruta]);throw error}
+      S.savedId=id;toast('Guardada en tus canciones.');loadLib()}
+    btn.textContent='✓ Guardada';
+  }catch(e){toast('No pude guardar: '+(e.message||e),true);btn.textContent='Guardar en mis canciones'}
+  btn.disabled=false;
+}
+async function openSong(r){
+  if(rec){toast('Termina la grabación primero.');return}
+  setStatus('Abriendo '+r.nombre+'…');document.querySelector('.stage').scrollIntoView({behavior:'smooth'});
+  try{const {data,error}=await sb.storage.from('canciones').download(r.ruta);if(error)throw error;
+    const buf=await decode(await data.arrayBuffer());S.fileNext=new File([data],r.nombre+'.'+(r.ruta.split('.').pop()),{type:data.type});
+    const {data:row}=await sb.from('canciones').select('letra').eq('id',r.id).single();
+    await useBuffer(buf,r.nombre);S.savedId=r.id;$('#saveBtn').textContent='✓ Guardada';
+    if(row&&Array.isArray(row.letra)&&row.letra.length){S.lyrView=row.letra;renderLyrics();$('#lMsg').textContent='Letra guardada de esta canción.'}}
+  catch(e){setStatus('No pude abrir la canción ('+(e.message||e)+').',true)}
+}
+async function delSong(r){
+  const row=document.querySelector(`.ldel[data-i="${S.lib.indexOf(r)}"]`);
+  if(row&&row.dataset.sure!=='1'){row.dataset.sure='1';row.textContent='¿Seguro?';setTimeout(()=>{row.dataset.sure='';row.textContent='Borrar'},3500);return}
+  const {error}=await sb.from('canciones').delete().eq('id',r.id);if(error){toast('No pude borrar: '+error.message,true);return}
+  await sb.storage.from('canciones').remove([r.ruta]);if(S.savedId===r.id)S.savedId=null;toast('Canción borrada.');loadLib();
+}
+$('#aForm').addEventListener('submit',authGo);
+$('#aTabL').addEventListener('click',()=>showAuth('login'));$('#aTabS').addEventListener('click',()=>showAuth('signup'));
+$('#aForgot').addEventListener('click',()=>showAuth('forgot'));$('#aBack').addEventListener('click',()=>showAuth('login'));
+$('#aShow').addEventListener('change',e=>{$('#aPass').type=$('#aPass2').type=e.target.checked?'text':'password'});
+$('#uOut').addEventListener('click',logout);$('#saveBtn').addEventListener('click',saveSong);
+$('#libBtn').addEventListener('click',()=>{const p=$('#lib');p.hidden=!p.hidden;if(!p.hidden){loadLib();p.scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#libX').addEventListener('click',()=>$('#lib').hidden=true);
+$('#libList').addEventListener('click',e=>{const o=e.target.closest('.lopen'),d=e.target.closest('.ldel');if(o)openSong(S.lib[+o.dataset.i]);if(d)delSong(S.lib[+d.dataset.i])});
+
+resetSong();render();setStatus('Sube, graba o busca una canción para empezar');initAuth().then(()=>sharedFile());
 }
 </script>
 </body></html>
