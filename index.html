@@ -185,6 +185,37 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   .chip b{font-size:18px}
 }
 @media(hover:none){.desk.keys{display:none}}
+/* Guitarra y MIDI */
+.gtr{border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;background:var(--card)}
+@media(min-width:980px){.gtr{grid-column:1/-1}}
+.ghead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between}.ghead>div:first-child{flex:1 1 320px}
+.gsub{font:600 15px Outfit,Inter,sans-serif;margin:16px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:13px}
+#gUniq{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.gcard{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:8px 6px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.gcard:hover{border-color:var(--acc)}.gcard b{font:700 17px Outfit,sans-serif}.gcard small{color:var(--mut);font-size:12px}
+.gcard.on{border-color:var(--acc);background:var(--soft)}.gcard.on .gdot{fill:var(--acc)}
+#gProg{position:relative;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scroll-behavior:smooth}
+#gProg:empty,#gUniq:empty{display:none}
+.gpill{flex:none;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:4px 10px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.gpill b{font:700 16px Outfit,sans-serif;line-height:1.1}.gpill span{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.gpill:hover{border-color:var(--acc)}.gpill.on{border-color:var(--acc)}.gpill.play{background:var(--acc);border-color:var(--acc);color:#fff}.gpill.play span{color:#fff}
+.gdet{margin-top:14px;border-top:1.5px solid var(--line);padding-top:12px}
+.gdet h3{font:700 30px Outfit,sans-serif;margin:0}.gdet p{margin:2px 0 10px;color:var(--mut);font-size:14px}
+#gVoices{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.gv{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:8px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.gv:hover{border-color:var(--acc)}.gv.on{border-color:var(--acc);background:var(--soft)}.gv.on .gdot{fill:var(--acc)}.gv small{color:var(--mut);font-size:12px}
+.gd{display:block;max-width:100%;height:auto}
+.gl{stroke:var(--ink);stroke-width:1.2}.gdot{fill:var(--ink)}.go{fill:none;stroke:var(--ink);stroke-width:1.4}
+.gt{fill:var(--mut);font:600 10px Inter,sans-serif}.gn{fill:var(--mut);font:600 9px Inter,sans-serif}
+#nowBar{display:flex;align-items:center;gap:10px 18px;padding:8px 16px;border-top:1.5px solid var(--line);background:var(--card);overflow-x:auto;cursor:pointer}
+#nowBar .gd{height:76px;width:auto;flex:none}.nowL{min-width:6.5em}.nowL small{display:block;color:var(--mut);font-size:12px}
+.nowL b{display:block;font:700 30px Outfit,sans-serif;line-height:1.05;color:var(--acc)}
+.nowN{display:flex;align-items:center;gap:8px;opacity:.55}.nowN b{display:block;font:700 18px Outfit,sans-serif}.nowN small{display:block;color:var(--mut);font-size:12px}
+.nowA{color:var(--mut);font-size:22px}
+#chSeq{margin:-14px 0 22px;font-size:15px;color:var(--mut)}#chSeq b{color:var(--ink);font-family:Outfit,sans-serif;font-size:17px;word-spacing:.15em}
+@media(max-width:600px){#nowBar .gd{height:64px}.nowL b{font-size:24px}}
+.gtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;border-top:1.5px solid var(--line);padding-top:14px}
+@media(max-width:600px){.ghead .isel{width:100%}.gtools .btn,.gtools .isel{width:100%}.gtools .isel select{flex:1}#gUniq{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}}
 </style></head><body>
 <span id="probe"></span>
 <div id="auth" hidden>
@@ -224,7 +255,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     <button class="btn" id="libBtn" type="button">Mis canciones <span id="libCount"></span></button>
     <div class="recgrp"><button class="btn rec" id="rec">● Grabar</button><button class="linkbtn" id="recMic" type="button" hidden>o usar micrófono</button></div>
     <button class="btn" id="spBtn">Buscar canción</button>
-    <p class="hint desk">También puedes arrastrar un archivo de audio aquí.</p>
+    <p class="hint desk">También puedes arrastrar un archivo de audio o MIDI aquí.</p>
   </div>
 </header>
 <section id="sheet" class="band" hidden>
@@ -257,6 +288,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   <div class="stage">
     <div class="meta"><span id="fname">Sin audio</span><button class="linkbtn" id="saveBtn" type="button" hidden>Guardar en mis canciones</button><span id="status">Listo</span></div><div id="prog" hidden><i></i></div>
     <div id="roll"><div id="rollIn"><canvas id="cv"></canvas></div><div id="live" hidden><b id="liveN">…</b><span id="liveT">Grabando 0:00</span><small id="liveF"></small></div></div>
+    <div id="nowBar" hidden></div>
     <div id="kb" aria-hidden="true"></div>
     <div class="transport">
       <div class="tbtns">
@@ -304,6 +336,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     <div class="srcrow"><span>Sacar las notas de:</span><div class="seg dseg" role="group" aria-label="Fuente"><button id="src_full" class="on">Toda la canción</button><button id="src_voice">Solo la voz (IA)</button></div>
       <small class="ihint">“Solo la voz” separa primero la voz de la música y saca la melodía cantada, sin el acompañamiento: más precisa, pero tarda más. Queda elegida para las próximas canciones.</small></div>
     <p id="seq">—</p>
+    <p id="chSeq" hidden></p>
     <div class="bar" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Notas una por una</h2><button class="btn" id="copy">Copiar lista</button></div>
     <div id="chips"></div>
   </section>
@@ -325,6 +358,30 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
     </details>
     <p class="note">Funciona mejor con melodías de una sola voz y poco ruido. Con canciones completas (acordes, batería, varios instrumentos) detecta solo el sonido dominante y puede equivocarse. Con “Buscar canción” puedes escribir el nombre o pegar un enlace (YouTube, Spotify, Audiomack, SoundCloud…); en Android también puedes compartir el enlace a “Notas”. Con “Grabar” cantas o tocas directo al micrófono; al detener, se analiza la grabación. En Android, con la app instalada, puedes compartir un audio desde WhatsApp u otra app y elegir “Notas”.</p>
   </aside>
+  <section class="gtr" id="gtr">
+    <div class="ghead">
+      <div><h2 style="margin:0">Guitarra y MIDI</h2><p class="spmsg" id="gMsg"></p></div>
+      <div class="bar">
+        <label class="isel">Afinación <select id="gTune"><option value="std">Estándar (Mi La Re Sol Si Mi)</option><option value="dropd">Drop D</option><option value="half">Medio tono abajo</option><option value="dadgad">DADGAD</option><option value="openg">Open G</option></select></label>
+        <label class="isel">Cejilla <select id="gCapo"><option value="0">Sin cejilla</option><option value="1">Traste 1</option><option value="2">Traste 2</option><option value="3">Traste 3</option><option value="4">Traste 4</option><option value="5">Traste 5</option><option value="7">Traste 7</option></select></label>
+      </div>
+    </div>
+    <p class="gsub" id="gUniqT" hidden>Acordes de la canción</p>
+    <div id="gUniq"></div>
+    <p class="gsub" id="gProgT" hidden>Progresión en el tiempo</p>
+    <div id="gProg"></div>
+    <div class="gdet" id="gDet" hidden>
+      <h3 id="gName"></h3><p id="gInfo"></p>
+      <div id="gVoices"></div>
+    </div>
+    <div class="gtools">
+      <button class="btn" id="gPlay" disabled>▶ Tocar progresión</button>
+      <label class="isel">MIDI <select id="gKind"><option value="all">Melodía + acordes de guitarra</option><option value="chords">Solo acordes de guitarra</option><option value="notes">Solo notas detectadas</option></select></label>
+      <button class="btn pri" id="gDl" disabled>Descargar MIDI</button>
+      <span class="btn upl">Abrir archivo MIDI<input id="gFile" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi" aria-label="Abrir archivo MIDI"></span>
+    </div>
+    <small class="ihint" style="margin-top:8px">El MIDI se guarda a 120 BPM con los tiempos reales de la canción, listo para arrastrar a Logic, GarageBand, FL Studio o Ableton. Los acordes van rasgueados con la forma de guitarra que elijas aquí, y sus nombres quedan como marcadores.</small>
+  </section>
 </main>
 <script src="config.js"></script>
 <script>
@@ -497,9 +554,9 @@ function legato(ns){
   return ns;
 }
 function resegment(){if(!S.A||S.midi)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,Math.max(minD,0.07));S.mm=r.mt;S.tun=r.tun;{const y=S.yam&&S.yam.inst,h=detectInstr(S.A,r.notes,r.mt);S.voiceSong=(y||h)==='choir_aahs';S.autoInstr=y&&y!=='choir_aahs'?y:(h&&h!=='choir_aahs'?h:'acoustic_grand_piano')}
-  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));if(S.det==='melody'){const poly=!S.voiceSong&&/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
+  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));S.chordSrc=ns;S.chordFrom='ai';if(S.det==='melody'){const poly=!S.voiceSong&&/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
     ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
-  else S.notes=r.notes;
+  else{S.notes=r.notes;S.chordSrc=r.notes;S.chordFrom='melody'}
   if(S.det!=='all'&&$('#legato').checked)S.notes=legato(S.notes);
   S.sel=-1;render();instUI();if(curInstr())sample(curInstr(),60);if(S.A&&!rec)setStatus(S.notes.length+(S.det==='all'?' notas (con acordes)':' notas')+(S.det!=='classic'&&S.bp?' · detectadas con IA':''))}
 function render(){
@@ -515,6 +572,7 @@ function render(){
   if(GL.length<G.length)$('#chips').insertAdjacentHTML('beforeend',`<button class="btn" id="chMore" type="button">Mostrar todas (${G.length})</button>`);
   renderKb();
   $('#pOrig').disabled=!S.buf;$('#pNotes').disabled=!(S.notes&&S.notes.length);
+  renderGtr();
   draw();
 }
 // Rollo de piano
@@ -527,10 +585,10 @@ function draw(){
   if(rollIn.style.width!==Wd+'px')rollIn.style.width=Wd+'px';
   if(cv.width!==Math.round(vw*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(vw*dpr);cv.height=Math.round(H*dpr);cv.style.width=vw+'px';cv.style.height=H+'px'}
   ctx.setTransform(dpr,0,0,dpr,-sl*dpr,0);ctx.clearRect(sl,0,vw,H);
-  const C=S.colors||(S.colors={ink:col('--ink'),mut:col('--mut'),acc:col('--acc'),row:col('--row'),line:col('--line'),card:col('--card')});
-  const N=S.notes,[lo,hi]=S.range||[57,72],x0=sl,x1=sl+vw;
-  const AX=24,rh=(H-AX)/(hi-lo+1),sc=(Wd-GUT-24)/dur,x=t=>GUT+t*sc,y=m=>(hi-m)*rh,t0v=Math.max(0,(x0-GUT)/sc),t1v=(x1-GUT)/sc;
-  S.geo={lo,hi,rh,sc};
+  const C=S.colors||(S.colors={ink:col('--ink'),mut:col('--mut'),acc:col('--acc'),row:col('--row'),line:col('--line'),card:col('--card'),soft:col('--soft')});
+  const N=S.notes,[lo,hi]=S.range||[57,72],x0=sl,x1=sl+vw,GP=S.gProg||[];
+  const AX=24,CL=GP.length?28:0,rh=(H-AX-CL)/(hi-lo+1),sc=(Wd-GUT-24)/dur,x=t=>GUT+t*sc,y=m=>CL+(hi-m)*rh,t0v=Math.max(0,(x0-GUT)/sc),t1v=(x1-GUT)/sc;
+  S.geo={lo,hi,rh,sc,CL};
   for(let m=lo;m<=hi;m++){if(BLACK.includes((m%12+12)%12)){ctx.fillStyle=C.row;ctx.fillRect(x0,y(m),vw,rh)}if(m%12===0){ctx.fillStyle=C.line;ctx.fillRect(x0,y(m)+rh-1,vw,1)}}
   ctx.font='12px Inter,sans-serif';ctx.textBaseline='middle';
   const step=dur>60?10:dur>20?5:1;
@@ -544,20 +602,30 @@ function draw(){
     ctx.fillStyle=C.acc;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,bw,bh,Math.min(6,bh/2)):ctx.rect(bx,by,bw,bh);ctx.fill();
     if(i===S.sel){ctx.strokeStyle=C.ink;ctx.lineWidth=2.5;ctx.stroke()}
     if(rh>=13&&bw>34){const lab=nm(n.midi);if(ctx.measureText(lab).width+10<bw){ctx.fillStyle='#fff';ctx.fillText(lab,bx+5,by+bh/2+.5)}}}
-  if(!S.buf){ctx.fillStyle=C.mut;ctx.font='16px Inter,sans-serif';ctx.textAlign='center';ctx.fillText('Aquí aparecerán las notas',sl+(vw+GUT)/2,(H-AX)/2);ctx.textAlign='start';ctx.font='12px Inter,sans-serif'}
+  // franja de acordes arriba del rollo
+  if(CL){ctx.fillStyle=C.card;ctx.fillRect(x0,0,vw,CL);ctx.fillStyle=C.line;ctx.fillRect(x0,CL-1,vw,1);ctx.font='600 12px Inter,sans-serif';
+    for(const c of GP){if(c.t>t1v)break;if(c.t+c.d<t0v)continue;const bx=x(c.t)+1,bw=Math.max(4,c.d*sc-3),act=playT>=c.t&&playT<c.t+c.d,sel=ckey(c)===S.gSel;
+      ctx.fillStyle=act?C.acc:C.soft;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,4,bw,CL-8,6):ctx.rect(bx,4,bw,CL-8);ctx.fill();
+      if(sel&&!act){ctx.strokeStyle=C.acc;ctx.lineWidth=1.5;ctx.stroke()}
+      const lab=chName(c);if(ctx.measureText(lab).width+10<bw){ctx.fillStyle=act?'#fff':C.ink;ctx.fillText(lab,bx+5,CL/2)}}
+    ctx.font='12px Inter,sans-serif'}
+  if(!S.buf&&!N.length){ctx.fillStyle=C.mut;ctx.font='16px Inter,sans-serif';ctx.textAlign='center';ctx.fillText('Aquí aparecerán las notas',sl+(vw+GUT)/2,(H-AX)/2);ctx.textAlign='start';ctx.font='12px Inter,sans-serif'}
   if(playT>=0){ctx.fillStyle=C.ink;ctx.fillRect(x(playT),0,2,H-AX)}
   if(typeof hlLyric==='function')hlLyric();
   if(typeof hlKb==='function')hlKb();
+  if(typeof hlGtr==='function')hlGtr();
   ctx.fillStyle=C.card;ctx.fillRect(sl,0,GUT,H);ctx.fillStyle=C.line;ctx.fillRect(sl+GUT-1,0,1,H);
   for(let m=lo;m<=hi;m++){const pc=(m%12+12)%12;if(rh>=12||pc===0||(rh>=7&&pc===7)){ctx.fillStyle=pc===0?C.ink:C.mut;ctx.fillText(nm(m),sl+6,y(m)+rh/2)}}
+  if(CL){ctx.fillStyle=C.mut;ctx.font='600 10px Inter,sans-serif';ctx.fillText('Acordes',sl+5,CL/2);ctx.font='12px Inter,sans-serif';ctx.fillStyle=C.line;ctx.fillRect(sl,CL-1,GUT,1)}
 }
 wrap.addEventListener('scroll',()=>requestAnimationFrame(draw));
 const ro=new ResizeObserver(()=>draw());ro.observe(wrap);
-cv.addEventListener('click',e=>{if(!S.geo)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left+wrap.scrollLeft,py=e.clientY-r.top,{hi,rh,sc}=S.geo;
+cv.addEventListener('click',e=>{if(!S.geo)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left+wrap.scrollLeft,{hi,rh,sc,CL}=S.geo;let py=e.clientY-r.top;
+  if(CL&&py<CL){const t=(px-GUT)/sc,c=(S.gProg||[]).find(c=>t>=c.t&&t<c.t+c.d);if(c){gSelect(ckey(c),!mode);if(mode&&mode!=='gtr')play(mode,c.t)}return}py-=CL||0;
   const m=Math.round(hi-py/rh+.5-.5),t=(px-GUT)/sc;const i=S.notes.findIndex(n=>t>=n.t-.05&&t<=n.t+n.d+.05&&Math.abs(n.midi-(hi-Math.floor(py/rh)))<=1);if(i>=0)pick(i,false)});
 // Reproducción
 let src=[],raf=0,t0=0,mode='';
-function updBtns(){$('#pStop').disabled=!mode;$('#pOrig').classList.toggle('on',mode==='orig');$('#pNotes').classList.toggle('on',mode==='notes');instUI();const ip=$('#iPlay'),iv=$('#iVoz');if(ip){ip.classList.toggle('on',mode==='inst');ip.textContent=mode==='inst'?'■ Instrumental':'▶ Instrumental';iv.classList.toggle('on',mode==='voz');iv.textContent=mode==='voz'?'■ Voz aprox.':'▶ Voz aprox.'}}
+function updBtns(){$('#pStop').disabled=!mode;$('#pOrig').classList.toggle('on',mode==='orig');$('#pNotes').classList.toggle('on',mode==='notes');instUI();const gp=$('#gPlay');if(gp){gp.classList.toggle('on',mode==='gtr');gp.textContent=mode==='gtr'?'■ Parar':'▶ Tocar progresión'}const ip=$('#iPlay'),iv=$('#iVoz');if(ip){ip.classList.toggle('on',mode==='inst');ip.textContent=mode==='inst'?'■ Instrumental':'▶ Instrumental';iv.classList.toggle('on',mode==='voz');iv.textContent=mode==='voz'?'■ Voz aprox.':'▶ Voz aprox.'}}
 function stop(){src.forEach(s=>{try{s.stop()}catch(e){}});src=[];cancelAnimationFrame(raf);playT=-1;mode='';updBtns();draw()}
 // ---- Sonido de las notas: instrumentos reales (muestras grabadas del banco libre FluidR3) ----
 const INSTR=[['acoustic_grand_piano','Piano'],['acoustic_guitar_nylon','Guitarra (nylon)'],['acoustic_guitar_steel','Guitarra (acero)'],['electric_guitar_clean','Guitarra eléctrica'],['electric_bass_finger','Bajo'],['violin','Violín'],['cello','Chelo'],['flute','Flauta'],['trumpet','Trompeta'],['alto_sax','Saxofón'],['electric_piano_1','Piano eléctrico'],['drawbar_organ','Órgano'],['orchestral_harp','Arpa'],['accordion','Acordeón'],['marimba','Marimba'],['acoustic_bass','Contrabajo'],['lead_1_square','Sintetizador']];
@@ -615,17 +683,17 @@ function tone(m,when,d,vol=.22){const a=getAC(),o=a.createOscillator(),g=a.creat
   o.connect(g);g.connect(a.destination);o.start(when);o.stop(when+d+.03);return o}
 function follow(){if(!S.geo)return;const px=GUT+playT*S.geo.sc,sl=wrap.scrollLeft,vw=wrap.clientWidth;if(px>sl+vw-60||px<sl+GUT)wrap.scrollLeft=Math.max(0,px-GUT-40)}
 async function play(kind,from=0){
-  stop();if(!S.buf&&!(kind==='notes'&&S.notes.length))return;const a=getAC();try{await a.resume()}catch(e){}let bufs=null;const inst=curInstr();
-  if(kind==='notes'){if(!S.notes.length)return;const prev=statusEl.textContent;setStatus('Cargando el sonido de '+instName(inst).toLowerCase()+'…');bufs=await loadSet(inst,S.notes.map(n=>n.midi));setStatus(prev);
+  stop();if(!S.buf&&!((kind==='notes'||kind==='gtr')&&S.notes.length))return;const a=getAC();try{await a.resume()}catch(e){}let bufs=null;const inst=kind==='gtr'?gtrInst():curInstr(),NN=kind==='gtr'?gtrNotes():S.notes;
+  if(kind==='notes'||kind==='gtr'){if(!NN.length)return;const prev=statusEl.textContent;setStatus('Cargando el sonido de '+instName(inst).toLowerCase()+'…');bufs=await loadSet(inst,NN.map(n=>n.midi));setStatus(prev);
     if(![...bufs.values()].some(Boolean))toast('No pude cargar el sonido del instrumento (revisa tu conexión). Se usará un sonido simple.',true)}
   const now=a.currentTime+.06;let end;
   const bb={orig:S.buf,inst:curInst(),voz:S.voz}[kind];
   if(bb){from=Math.max(0,Math.min(from,bb.duration-.05));const s=a.createBufferSource();s.buffer=bb;s.connect(a.destination);s.start(now,from);src.push(s);end=bb.duration}
-  else{from=0;if(!S.notes.length)return;const k=S.spd;for(const n of S.notes){const b=bufs&&bufs.get(clampM(n.midi)),w=now+n.t/k,dd=Math.max(.1,n.d/k);src.push(b?playSample(a,b,w,dd,inst):tone(n.midi,w,dd))}const l=S.notes[S.notes.length-1];end=l.t+l.d}
-  S.pspd=kind==='notes'?S.spd:1;mode=kind;t0=now-from/S.pspd;updBtns();
+  else{from=0;if(!NN.length)return;const k=S.spd;end=0;for(const n of NN){const b=bufs&&bufs.get(clampM(n.midi)),w=now+n.t/k,dd=Math.max(.1,n.d/k);src.push(b?playSample(a,b,w,dd,inst,null,n.v||0.85):tone(n.midi,w,dd,n.v?.12:.22));end=Math.max(end,n.t+n.d)}}
+  S.pspd=kind==='notes'||kind==='gtr'?S.spd:1;mode=kind;t0=now-from/S.pspd;updBtns();
   const tick=()=>{playT=Math.max(0,(a.currentTime-t0)*S.pspd);if(playT>end+.15){stop();return}follow();draw();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
 }
-async function pick(i,scroll){S.sel=i;const n=S.notes[i];render();if(scroll&&S.geo)wrap.scrollLeft=Math.max(0,GUT+n.t*S.geo.sc-wrap.clientWidth/2);
+async function pick(i,scroll){S.sel=i;const n=S.notes[i];const gc=(S.gProg||[]).find(c=>n.t>=c.t-.05&&n.t<c.t+c.d);if(gc)S.gSel=ckey(gc);render();if(scroll&&S.geo)wrap.scrollLeft=Math.max(0,GUT+n.t*S.geo.sc-wrap.clientWidth/2);
   if(!mode&&S.buf){const a=getAC();try{await a.resume()}catch(e){}const s=a.createBufferSource(),g=a.createGain(),st=a.currentTime+.02,d=Math.min(2.5,Math.max(.25,n.d+.08));
     s.buffer=S.buf;s.connect(g);g.connect(a.destination);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(1,st+.012);g.gain.setValueAtTime(1,st+d-.05);g.gain.linearRampToValueAtTime(0,st+d);
     s.start(st,Math.max(0,n.t-.02),d+.02)}}
@@ -637,7 +705,7 @@ async function useBuffer(buf,name){stop();S.track=S.trackNext||guessTrack(name);
   resegment();setStatus(S.notes.length+' notas detectadas');wrap.scrollLeft=0;
   if(S.det!=='classic'){if(S.srcMode==='voice')await runVoice();else await runAI(buf)}}
 async function loadFile(f){if(!f)return;setStatus('Leyendo '+f.name+'…');S.fileNext=f;
-  try{const buf=await decode(await f.arrayBuffer());await useBuffer(buf,f.name)}catch(e){setStatus('No pude leer ese archivo. Prueba con MP3, WAV, M4A, OGG o un video MP4.',true)}}
+  try{const ab=await f.arrayBuffer();if(isMidi(ab)||/\.(mid|midi|kar)$/i.test(f.name)){S.fileNext=null;await openMidi(f);return}const buf=await decode(ab);await useBuffer(buf,f.name)}catch(e){setStatus('No pude leer ese archivo. Prueba con MP3, WAV, M4A, OGG o un video MP4.',true)}}
 $('#file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
 $('#pOrig').addEventListener('click',()=>play('orig'));$('#pNotes').addEventListener('click',()=>mode==='notes'?stop():play('notes'));
 $('#instSel').addEventListener('change',()=>{const was=mode==='notes';instUI();if(was)play('notes');S.instMel=null});$('#pStop').addEventListener('click',stop);
@@ -655,6 +723,163 @@ document.addEventListener('dragover',e=>{e.preventDefault();document.body.classL
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
 document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');if(rec){toast('Termina la grabación antes de subir otro archivo.');return}loadFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||/INPUT|BUTTON|SUMMARY/.test(e.target.tagName))return;e.preventDefault();if(rec)stopRec();else if(mode)stop();else if(S.buf)play('orig')});
+
+// ==== Guitarra y MIDI: acordes con su forma en el mástil, exportar e importar MIDI ====
+const GT=[[[0,4,7],'',0],[[0,3,7],'m',0],[[0,4,7,10],'7',.05],[[0,4,7,11],'maj7',.06],[[0,3,7,10],'m7',.05],[[0,3,6],'dim',.08],[[0,4,8],'aug',.1],[[0,5,7],'sus4',.07],[[0,2,7],'sus2',.07],[[0,7],'5',.12]];
+const TUNES={std:[40,45,50,55,59,64],dropd:[38,45,50,55,59,64],half:[39,44,49,54,58,63],dadgad:[38,45,50,55,57,62],openg:[38,43,50,55,59,62]};
+const GM={acoustic_grand_piano:0,acoustic_guitar_nylon:24,acoustic_guitar_steel:25,electric_guitar_clean:27,electric_bass_finger:33,violin:40,cello:42,choir_aahs:52,trumpet:56,alto_sax:65,flute:73};
+S.gTune=(()=>{try{return localStorage.getItem('notasTune')||'std'}catch(e){return 'std'}})();if(!TUNES[S.gTune])S.gTune='std';
+S.gCapo=(()=>{try{return +localStorage.getItem('notasCapo')||0}catch(e){return 0}})();
+S.gPick={};S.gSel=null;S.gOn=-1;S.gProg=[];S.gFor=undefined;const vCache=new Map();
+$('#gTune').value=S.gTune;$('#gCapo').value=String(S.gCapo);if($('#gCapo').value!==String(S.gCapo)){S.gCapo=0;$('#gCapo').value='0'}
+const tuning=()=>TUNES[S.gTune].map(m=>m+S.gCapo);
+const ckey=c=>c.root+'.'+c.type+'.'+c.bass;
+const chName=c=>pcName(c.root)+GT[c.type][1]+(c.bass!==c.root?'/'+pcName(c.bass):'');
+// Acordes en el tiempo: cromagrama por ventanas de 0,25 s, comparado con plantillas de acordes y suavizado
+function estChords(ns,dur){
+  if(!ns||ns.length<2)return [];
+  const W=.25,end=Math.max(dur||0,...ns.slice(-50).map(n=>n.t+n.d)),T=Math.max(1,Math.ceil(end/W)+1);
+  const C=Array.from({length:T},()=>new Float32Array(12)),B=Array.from({length:T},()=>new Float32Array(12)),tot=new Float32Array(T);
+  for(const n of ns){const w=n.a!=null?.3+n.a:1,pc=((n.midi%12)+12)%12,bw=Math.exp(-Math.max(0,n.midi-40)/8),e=n.t+n.d;
+    for(let k=Math.max(0,Math.floor(n.t/W));k<=Math.min(T-1,Math.floor(e/W));k++){const o=Math.min(e,(k+1)*W)-Math.max(n.t,k*W);if(o<=0)continue;C[k][pc]+=o*w;B[k][pc]+=o*w*bw;tot[k]+=o*w}}
+  let mx=0;for(const v of tot)if(v>mx)mx=v;if(!mx)return [];
+  const L=new Int16Array(T).fill(-1),sm=new Float32Array(12);
+  for(let k=0;k<T;k++){if(tot[k]<mx*.03)continue;sm.fill(0);
+    for(let j=-2;j<=2;j++){const q=k+j;if(q<0||q>=T)continue;const wj=j===0?1:Math.abs(j)===1?.7:.4;for(let p=0;p<12;p++)sm[p]+=C[q][p]*wj}
+    let s2=0,top=0;for(let p=0;p<12;p++){s2+=sm[p]*sm[p];if(sm[p]>top)top=sm[p]}let strong=0;for(let p=0;p<12;p++)if(sm[p]>top*.2)strong++;if(strong<2)continue;
+    const nrm=Math.sqrt(s2);let best=-1,bv=.6;
+    for(let r=0;r<12;r++)for(let ti=0;ti<GT.length;ti++){const iv=GT[ti][0];let dot=0;for(const i of iv)dot+=sm[(r+i)%12];const v=dot/(nrm*Math.sqrt(iv.length))-GT[ti][2];if(v>bv){bv=v;best=r*16+ti}}
+    L[k]=best}
+  const M=new Int16Array(T);for(let k=0;k<T;k++){const cnt=new Map();for(let j=-2;j<=2;j++){const q=k+j;if(q>=0&&q<T)cnt.set(L[q],(cnt.get(L[q])||0)+(j===0?1.5:1))}let bl=L[k],bc=0;for(const [l,c] of cnt)if(c>bc){bc=c;bl=l}M[k]=bl}
+  let sg=[];for(let k=0;k<T;){let e=k;while(e<T&&M[e]===M[k])e++;sg.push({l:M[k],a:k,b:e});k=e}
+  let ch=true;while(ch){ch=false;
+    for(let i=0;i<sg.length&&sg.length>1;i++){if(sg[i].b-sg[i].a<2){if(i>0)sg[i-1].b=sg[i].b;else sg[i+1].a=sg[i].a;sg.splice(i,1);ch=true;break}}
+    for(let i=1;i<sg.length;i++)if(sg[i].l===sg[i-1].l){sg[i-1].b=sg[i].b;sg.splice(i,1);i--;ch=true}}
+  return sg.filter(g=>g.l>=0).map(g=>{const root=g.l>>4,type=g.l&15,bs=new Float32Array(12);for(let k=g.a;k<g.b;k++)for(let p=0;p<12;p++)bs[p]+=B[k][p];
+    let bass=root;if(GT[type][1]!=='5'){let bp=root;for(const i of GT[type][0]){const p=(root+i)%12;if(bs[p]>bs[bp])bp=p}if(bp!==root&&bs[bp]>1.4*bs[root])bass=bp}
+    return {root,type,bass,t:g.a*W,d:(g.b-g.a)*W}});
+}
+// Formas de tocar un acorde: busca combinaciones de trastes que den sus notas y que se puedan tocar con 4 dedos
+function findVoicings(c,tun,bassPc,loose){
+  const iv=GT[c.type][0],pcs=iv.map(i=>(c.root+i)%12),ok=new Set(pcs),pow=GT[c.type][1]==='5';
+  const need=new Set(loose?pcs.slice(0,2):iv.length>=4?pcs.filter((p,k)=>iv[k]!==7):pcs),minS=pow?2:3,found=new Map(),cur=new Array(6);
+  const check=()=>{const s0=cur.findIndex(f=>f>=0);if(s0<0)return;let n=0,opens=0;
+    for(let i=s0;i<6;i++){if(cur[i]<0){if(i!==5)return}else{n++;if(cur[i]===0)opens++}}
+    if(n<minS||(tun[s0]+cur[s0])%12!==bassPc)return;
+    const have=new Set();for(let i=0;i<6;i++)if(cur[i]>=0)have.add((tun[i]+cur[i])%12);for(const p of need)if(!have.has(p))return;
+    const fr=[];for(let i=0;i<6;i++)if(cur[i]>0)fr.push(i);let mn=0,mx=0,fingers=fr.length,barre=null;
+    if(fr.length){mn=Math.min(...fr.map(i=>cur[i]));mx=Math.max(...fr.map(i=>cur[i]));if(mx-mn>3)return;
+      const at=fr.filter(i=>cur[i]===mn);if(at.length>=2&&fr.length>4){const a=at[0],b=at[at.length-1];let fine=true;for(let i=a;i<=b;i++)if(cur[i]<mn)fine=false;if(fine){barre={f:mn,a,b};fingers=fr.length-at.length+1}}}
+    if(fingers>4)return;
+    const key=cur.join(',');if(found.has(key))return;
+    const sc=mn*.3+(6-n)*.6+(mx-mn)*.25+fingers*.12+(barre?.25:0)+(cur[5]<0&&n<5?.3:0)-(mn<=3?opens*.15:0)+(mx>=4?opens*.2:0);
+    found.set(key,{f:cur.slice(),barre,sc,mn,mx})};
+  for(let w=1;w<=10;w++){const opts=tun.map(o=>{const r=[-1];for(const f of [0,w,w+1,w+2,w+3])if(ok.has((o+f)%12)&&!r.includes(f))r.push(f);return r});
+    const rec=(i,st)=>{if(i===6){check();return}for(const f of opts[i]){if(f<0&&st&&i!==5)continue;cur[i]=f;rec(i+1,st||f>=0)}};rec(0,false)}
+  return [...found.values()].sort((a,b)=>a.sc-b.sc).slice(0,8);
+}
+function voicings(c){const k=ckey(c)+'|'+S.gTune+'|'+S.gCapo;if(vCache.has(k))return vCache.get(k);const tun=tuning();
+  let v=findVoicings(c,tun,c.bass,false);if(!v.length&&c.bass!==c.root)v=findVoicings(c,tun,c.root,false);if(!v.length)v=findVoicings(c,tun,c.root,true);
+  vCache.set(k,v);return v}
+const voice=c=>{const v=voicings(c);return v[Math.min(S.gPick[ckey(c)]||0,v.length-1)]||null};
+const vMidis=v=>{const tun=tuning();return v.f.map((f,i)=>f>=0?tun[i]+f:null).filter(m=>m!=null)};
+const gtrInst=()=>{const i=curInstr();return /guitar/.test(i)?i:'acoustic_guitar_steel'};
+function gtrNotes(){const out=[];for(const c of S.gProg||[]){const v=voice(c);if(!v)continue;vMidis(v).forEach((m,j)=>{const o=j*.018;out.push({midi:m,t:c.t+o,d:Math.max(.2,c.d-o-.02),v:.6})})}return out.sort((a,b)=>a.t-b.t)}
+// Diagrama de acorde en SVG (cuerdas verticales, la más grave a la izquierda)
+function diag(v,big){
+  const W=big?124:84,sx=big?18:12,gx=(W-2*sx)/5,top=big?26:18,fh=big?20:14,NF=5,H=top+NF*fh+(big?18:6);
+  let s=`<svg class="gd" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">`;
+  if(!v)return s+`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="gt">sin forma</text></svg>`;
+  const fr=v.f.filter(f=>f>0),mx=fr.length?Math.max(...fr):0,mn=fr.length?Math.min(...fr):1,base=mx<=NF?1:mn;
+  for(let k=0;k<=NF;k++){const y=top+k*fh;s+=`<line x1="${sx}" x2="${W-sx}" y1="${y}" y2="${y}" class="gl"${k===0&&base===1?' style="stroke-width:3.5"':''}/>`}
+  for(let i=0;i<6;i++){const x=sx+i*gx;s+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${top+NF*fh}" class="gl"/>`}
+  if(base>1)s+=`<text x="${W-sx+3}" y="${top+fh*.68}" class="gt">${base}</text>`;
+  const r=big?6.2:4.6;
+  if(v.barre){const y=top+(v.barre.f-base+.5)*fh;s+=`<rect x="${sx+v.barre.a*gx-r}" y="${y-r}" width="${(v.barre.b-v.barre.a)*gx+2*r}" height="${2*r}" rx="${r}" class="gdot"/>`}
+  const tun=tuning();
+  v.f.forEach((f,i)=>{const x=sx+i*gx;
+    if(f<0)s+=`<text x="${x}" y="${top-5}" text-anchor="middle" class="gt">×</text>`;
+    else if(f===0)s+=`<circle cx="${x}" cy="${top-8}" r="3.5" class="go"/>`;
+    else s+=`<circle cx="${x}" cy="${top+(f-base+.5)*fh}" r="${r}" class="gdot"/>`;
+    if(big&&f>=0)s+=`<text x="${x}" y="${H-4}" text-anchor="middle" class="gn">${esc(pcName(tun[i]+f).replace('♯','#'))}</text>`});
+  return s+'</svg>';
+}
+function renderGtr(){
+  const P=S.gFor===S.chordSrc?S.gProg:(S.gFor=S.chordSrc,S.gProg=S.chordSrc?estChords(S.chordSrc,S.dur):[]);
+  const uniq=new Map();for(const c of P){const k=ckey(c);if(!uniq.has(k))uniq.set(k,{c,n:0});uniq.get(k).n++}
+  if(S.gSel&&!uniq.has(S.gSel))S.gSel=null;
+  const msg=$('#gMsg');
+  if(!S.A&&!S.midi)msg.textContent='Carga una canción o un archivo MIDI y aquí verás sus acordes con la forma de tocarlos en la guitarra, como en una biblioteca de acordes.';
+  else if(!P.length)msg.textContent=S.chordFrom==='melody'?'No encontré acordes en la melodía. Usa “Todas las notas (IA)” arriba para detectar los acordes de la canción.':'No encontré acordes claros en este audio.';
+  else msg.textContent=`${uniq.size} acordes distintos y ${P.length} cambios. Toca un acorde para ver todas sus formas y escucharlo.`+(S.chordFrom==='melody'?' Son aproximados porque salen solo de la melodía; con “Todas las notas (IA)” son más precisos.':'');
+  $('#gUniqT').hidden=$('#gProgT').hidden=!P.length;
+  $('#gUniq').innerHTML=[...uniq.entries()].map(([k,{c,n}])=>`<button class="gcard${k===S.gSel?' on':''}" data-k="${k}" type="button"><b>${esc(chName(c))}</b>${diag(voice(c),false)}<small>${n} ${n===1?'vez':'veces'}</small></button>`).join('');
+  $('#gProg').innerHTML=P.slice(0,600).map((c,i)=>`<button class="gpill${ckey(c)===S.gSel?' on':''}" data-i="${i}" type="button"><b>${esc(chName(c))}</b><span>${fmtT(c.t)}</span></button>`).join('');
+  S.gOn=-1;$('#gPlay').disabled=!P.length;$('#gDl').disabled=!P.length&&!S.notes.length;
+  // progresión escrita bajo la melodía detectada y barra del acorde actual
+  const cs=$('#chSeq');if(P.length){const seq=[];for(const c of P){const n=chName(c);if(seq[seq.length-1]!==n)seq.push(n)}
+    cs.innerHTML='Acordes: <b>'+seq.slice(0,48).map(esc).join(' – ')+(seq.length>48?' …':'')+'</b>';cs.hidden=false}else cs.hidden=true;
+  S.nowKey=null;$('#nowBar').hidden=!P.length;updNow(-1);
+  const det=$('#gDet');if(!S.gSel){det.hidden=true;return}
+  const c=uniq.get(S.gSel).c,vs=voicings(c),pi=Math.min(S.gPick[S.gSel]||0,Math.max(0,vs.length-1));det.hidden=false;
+  $('#gName').textContent=chName(c);
+  $('#gInfo').textContent=GT[c.type][0].map(i=>pcName(c.root+i)).join(' · ')+(S.gCapo?` · con cejilla en el traste ${S.gCapo} (los trastes se cuentan desde la cejilla)`:'')+(vs.length?` · ${vs.length} ${vs.length===1?'forma':'formas'}: toca una para escucharla y usarla`:' · no encontré una forma cómoda en esta afinación');
+  $('#gVoices').innerHTML=vs.map((v,i)=>`<button class="gv${i===pi?' on':''}" data-i="${i}" type="button">${diag(v,true)}<small>${v.mx<=4?'Abierta':'Traste '+v.mn}${v.barre?' · con barra':''}</small></button>`).join('');
+}
+function hlGtr(){const P=S.gProg;if(!P||!P.length)return;let on=-1;
+  if(playT>=0&&mode&&mode!=='voz')on=P.findIndex(c=>playT>=c.t&&playT<c.t+c.d);
+  updNow(on);if(on===S.gOn)return;const cs=document.querySelectorAll('#gProg .gpill');if(cs[S.gOn])cs[S.gOn].classList.remove('play');
+  if(cs[on]){cs[on].classList.add('play');const box=$('#gProg'),el=cs[on];if(el.offsetLeft<box.scrollLeft||el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=el.offsetLeft-box.clientWidth/3}
+  S.gOn=on}
+async function strum(c){const v=voice(c);if(!v||mode)return;const a=getAC();try{await a.resume()}catch(e){}const inst=gtrInst(),ms=vMidis(v),bufs=await loadSet(inst,ms),t=a.currentTime+.03;
+  ms.forEach((m,j)=>{const b=bufs.get(clampM(m)),w=t+j*.035;b?playSample(a,b,w,1.8,inst,null,.6):tone(m,w,1.4,.1)})}
+// Barra "acorde actual → siguiente" debajo del rollo: sigue la reproducción o el acorde elegido
+function updNow(on){const P=S.gProg||[],bar=$('#nowBar');if(!P.length)return;
+  let i=on>=0?on:S.gSel?P.findIndex(c=>ckey(c)===S.gSel):-1;if(i<0){if(playT>=0&&mode){i=P.findIndex(c=>c.t>playT);if(i<0)i=P.length-1}else i=0}
+  const c=P[i],nx=P[i+1],key=[i,on>=0,S.gPick[ckey(c)]||0,nx?S.gPick[ckey(nx)]||0:'',notation,S.gTune,S.gCapo].join('|');if(key===S.nowKey)return;S.nowKey=key;
+  bar.innerHTML=`<div class="nowL"><small>${on>=0?'Sonando ahora':'Acorde'} · ${fmtT(c.t)}</small><b>${esc(chName(c))}</b><small>Toca para escucharlo</small></div>${diag(voice(c),false)}`+
+    (nx?`<span class="nowA" aria-hidden="true">→</span><div class="nowN"><div><small>Después</small><b>${esc(chName(nx))}</b></div>${diag(voice(nx),false)}</div>`:'');
+  bar.dataset.i=i}
+$('#nowBar').addEventListener('click',()=>{const c=(S.gProg||[])[+$('#nowBar').dataset.i];if(c)strum(c)});
+function gSelect(k,play){S.gSel=k;renderGtr();draw();const it=(S.gProg||[]).find(c=>ckey(c)===k);if(play&&it)strum(it)}
+$('#gUniq').addEventListener('click',e=>{const b=e.target.closest('.gcard');if(b)gSelect(b.dataset.k,true)});
+$('#gProg').addEventListener('click',e=>{const b=e.target.closest('.gpill');if(!b)return;const c=S.gProg[+b.dataset.i];gSelect(ckey(c),!mode);if(mode&&S.buf)play(mode==='gtr'?'orig':mode,c.t)});
+$('#gVoices').addEventListener('click',e=>{const b=e.target.closest('.gv');if(!b||!S.gSel)return;S.gPick[S.gSel]=+b.dataset.i;gSelect(S.gSel,true)});
+$('#gTune').addEventListener('change',e=>{S.gTune=e.target.value;try{localStorage.setItem('notasTune',S.gTune)}catch(err){}renderGtr()});
+$('#gCapo').addEventListener('change',e=>{S.gCapo=+e.target.value;try{localStorage.setItem('notasCapo',S.gCapo)}catch(err){}renderGtr()});
+$('#gPlay').addEventListener('click',()=>mode==='gtr'?stop():play('gtr'));
+$('#gDl').addEventListener('click',()=>exportMidi($('#gKind').value));
+$('#gFile').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
+// ---- Archivo MIDI (formato estándar SMF tipo 1) ----
+function smf(tracks,bpm){
+  const PPQ=480,tk=s=>Math.max(0,Math.round(s*PPQ*bpm/60)),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255];
+  const vlq=n=>{const b=[n&127];while(n>127){n=Math.floor(n/128);b.unshift((n&127)|128)}return b};
+  const txt=(ty,s)=>{const b=Array.from(new TextEncoder().encode(s));return [0xFF,ty,...vlq(b.length),...b]};
+  const enc=ev=>{ev.sort((a,b)=>a.k-b.k||a.o-b.o);const out=[];let last=0;for(const e of ev){for(const x of vlq(e.k-last))out.push(x);for(const x of e.b)out.push(x);last=e.k}out.push(0,0xFF,0x2F,0);return out};
+  const us=Math.round(6e7/bpm),chunks=[enc([{k:0,o:0,b:txt(3,'Detector de notas')},{k:0,o:0,b:[0xFF,0x51,3,us>>16&255,us>>8&255,us&255]},{k:0,o:0,b:[0xFF,0x58,4,4,2,24,8]}])];
+  for(const t of tracks){const ch=t.ch,ev=[{k:0,o:0,b:txt(3,t.name)},{k:0,o:1,b:[0xC0|ch,t.prog]}];
+    for(const m of t.marks||[])ev.push({k:tk(m.t),o:0,b:txt(6,m.s)});
+    for(const n of t.notes){const m=Math.max(0,Math.min(127,n.midi)),v=Math.max(1,Math.min(127,Math.round(n.v||90))),a=tk(n.t),b=Math.max(a+1,tk(n.t+n.d));ev.push({k:a,o:2,b:[0x90|ch,m,v]},{k:b,o:1,b:[0x80|ch,m,0]})}
+    chunks.push(enc(ev))}
+  const head=[77,84,104,100,...u32(6),...u16(1),...u16(chunks.length),...u16(PPQ)];let len=head.length;for(const c of chunks)len+=8+c.length;
+  const out=new Uint8Array(len);out.set(head,0);let o=head.length;for(const c of chunks){out.set([77,84,114,107,...u32(c.length)],o);out.set(c,o+8);o+=8+c.length}
+  return out;
+}
+async function dlFile(f){
+  if(/Android|iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name});return}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  if(window.top!==window.self)toast('En la vista previa de Claude no se pueden descargar archivos. Abre la app publicada (octa09.github.io/musical-detector) para descargar el MIDI.',true);
+  else toast('MIDI listo: '+f.name);
+}
+async function exportMidi(kind){
+  const P=S.gProg||[],tracks=[],base=(S.name||'notas').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[\\/:*?"<>|]+/g,'').slice(0,60)||'notas';
+  if(kind!=='chords'&&S.notes.length)tracks.push({name:S.det==='all'?'Notas':'Melodía',ch:0,prog:GM[curInstr()]??0,notes:S.notes.map(n=>({midi:n.midi,t:n.t,d:n.d,v:96}))});
+  if(kind!=='notes'&&P.length)tracks.push({name:'Guitarra (acordes)',ch:1,prog:GM[gtrInst()]??25,notes:gtrNotes().map(n=>({...n,v:n.v*127})),marks:P.map(c=>({t:c.t,s:chName(c)}))});
+  if(!tracks.length){toast(kind==='chords'?'No hay acordes detectados para exportar. Prueba con “Todas las notas (IA)”.':'Todavía no hay notas para exportar.',true);return}
+  const suf={all:'',chords:' - acordes',notes:' - notas'}[kind]||'';
+  await dlFile(new File([smf(tracks,120)],base+suf+'.mid',{type:'audio/midi'}));
+}
+const isMidi=ab=>{if(ab.byteLength<14)return false;const d=new Uint8Array(ab,0,4);return d[0]===77&&d[1]===84&&d[2]===104&&d[3]===100};
 
 // Instrumental: quitar la voz
 // El trabajo pesado (IA y limpieza) corre en segundo plano, en ai-worker.js y asr-worker.js
@@ -933,7 +1158,7 @@ function midiUI(){
 }
 function applyMidi(){
   const M=S.midi;if(!M)return;stop();let ns=[];for(const i of M.sel)ns.push(...M.tracks[i].notes.map(n=>({...n})));
-  ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);if(M.top&&ns.length)ns=topLine(ns);
+  ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.chordSrc=ns.slice();S.chordFrom='midi';if(M.top&&ns.length)ns=topLine(ns);
   S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}));S.dur=Math.max(M.dur,S.buf?S.buf.duration:0);S.det=M.top?'melody':'all';detUI();
   const ins=M.tracks[M.sel[0]]||M.tracks[M.mel];S.autoInstr=ins?ins.inst:'acoustic_grand_piano';S.sel=-1;
   $('#resTitle').textContent=M.top?'Melodía (partitura MIDI)':'Notas de la partitura (MIDI)';render();instUI();
