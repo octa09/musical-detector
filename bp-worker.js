@@ -6,7 +6,9 @@ const say=text=>postMessage({type:'msg',text});
 async function lib(){if(BP)return BP;let err;for(const u of LIBS){try{BP=await import(u);return BP}catch(e){err=e}}throw err||new Error('no se pudo cargar la IA de notas')}
 function toNotes(o,f,minLen){
   const ev=BP.outputToNotesPoly(last.frames,last.onsets,o,f,minLen);
-  return BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(last.contours,ev)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,midi:n.pitchMidi,a:n.amplitude}));
+  // b = desvío fino de tono de la nota (mediana de su curva, en tercios de semitono): sirve para corregir afinación
+  const med=a=>{if(!a||!a.length)return 0;const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
+  return BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(last.contours,ev)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,midi:n.pitchMidi,a:n.amplitude,b:med(n.pitchBends)}));
 }
 onmessage=async e=>{
   const d=e.data;

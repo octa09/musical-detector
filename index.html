@@ -466,7 +466,7 @@ let bpT=0;function rethreshold(){if(S.det==='classic'||!S.bp){resegment();return
 async function runAI(buf,label,pre){
   const b0=S.buf;S.bp=null;
   try{const x=(await toMonoAt(buf,22050)).slice(),d=await bpJob({type:'run',x,...bpParams()},[x.buffer],t=>setStatus((pre||'')+t));
-    if(S.buf!==b0)return;S.bp=d.notes;S.bpFrom=label||'canción';resegment();setStatus(S.notes.length+' notas detectadas con IA'+(label?' ('+label+')':''))}
+    if(S.buf!==b0)return;S.bp=d.notes;S.bpFrom=label||'canción';resegment();setStatus(S.notes.length+' notas detectadas con IA'+(label?' ('+label+')':'')+fixMsg())}
   catch(e){if(S.buf!==b0)return;S.det='classic';detUI();resegment();toast('No pude usar la IA de notas ('+(e.message||'error')+'). Usé la detección rápida.',true)}
 }
 // Melodía: en cada momento se queda con la nota más aguda que suena (suele ser la voz o el instrumento principal)
@@ -553,12 +553,34 @@ function legato(ns){
   for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1],gap=b.t-(a.t+a.d);if(gap>0&&gap<0.4)a.d=b.t-a.t}
   return ns;
 }
+// ---- Precisión de las notas de la IA: afinación real de la canción, cruce con el rastreador de tono y ataques exactos ----
+// 1) La IA redondea al semitono sin saber si la canción está desafinada respecto de La 440: se usa su curva fina (b) y la afinación medida
+function tuneFix(ns){const tun=S.tun||0;let k=0;
+  for(const n of ns){const p=n.midi+(n.b||0)/3-tun,m=Math.round(p);if(m!==n.midi&&Math.abs(m-n.midi)===1&&Math.abs(p-m)<0.4){n.midi=m;k++}n.cents=Math.round((p-n.midi)*100)}return k}
+// 2) Melodía: si el rastreador de tono (otro método, mismo audio) es estable y dice otra octava o un semitono vecino, se corrige
+function f0Fix(ns){const A=S.A,mm=S.mm;if(!A||!mm||!A.hop||S.detLbl==='solo la voz')return 0;let k=0;
+  ns.forEach((n,j)=>{if(n.d<0.1)return;const i0=Math.max(0,Math.round((n.t+n.d*.2-A.off)/A.hop)),i1=Math.min(mm.length-1,Math.round((n.t+n.d*.8-A.off)/A.hop));if(i1-i0<3)return;
+    const v=[];for(let i=i0;i<=i1;i++)if(mm[i]===mm[i])v.push(mm[i]);if(v.length<4||v.length<(i1-i0+1)*.6)return;
+    v.sort((a,b)=>a-b);const med=v[v.length>>1],dev=v.map(x=>Math.abs(x-med)).sort((a,b)=>a-b)[v.length>>1],f=Math.round(med),dl=f-n.midi;if(dev>.3||Math.abs(med-f)>.35||!dl)return;
+    if(Math.abs(dl)===12){const ctx=ns.slice(Math.max(0,j-4),j+5).filter(q=>q!==n).map(q=>q.midi).sort((a,b)=>a-b);if(!ctx.length)return;const c=ctx[ctx.length>>1];if(Math.abs(f-c)>=Math.abs(n.midi-c))return}
+    else if(!(Math.abs(dl)===1&&n.d>=0.15))return;
+    n.midi=f;k++});return k}
+// 3) Ataques: el inicio de cada nota se alinea con el golpe real más cercano del audio (±50 ms)
+function onsetPeaks(A){if(A._pk)return A._pk;const fl=A.flux,n=fl.length,pk=[];let fm=0;for(const v of fl)if(v>fm)fm=v;
+  for(let i=1;i<n-1;i++){let lo=0,c=0;for(let k=-8;k<=8;k++){const j=i+k;if(j>=0&&j<n){lo+=fl[j];c++}}lo/=c;let ok=true;for(let k=-3;k<=3;k++){const j=i+k;if(j>=0&&j<n&&fl[j]>fl[i]){ok=false;break}}if(ok&&fl[i]>lo*1.6+fm*.06)pk.push(i*A.hop+A.off)}
+  return A._pk=pk}
+function snapOnsets(ns){const A=S.A;if(!A||!A.flux||S.detLbl==='solo la voz')return 0;const pk=onsetPeaks(A);if(!pk.length)return 0;let k=0;
+  for(const n of ns){let a=0,b=pk.length;while(a<b){const m=(a+b)>>1;if(pk[m]<n.t)a=m+1;else b=m}let best=null;
+    for(const j of [a-1,a]){const p=pk[j];if(p==null||Math.abs(p-n.t)>.05)continue;if(best==null||Math.abs(p-n.t)<Math.abs(best-n.t))best=p}
+    if(best!=null&&Math.abs(best-n.t)>.005){const e=n.t+n.d;if(e-best>.03){n.t=best;n.d=e-best;k++}}}return k}
+const fixMsg=()=>S.det!=='classic'&&S.bp&&S.fixN?` · ${S.fixN} ${S.fixN===1?'nota corregida':'notas corregidas'} (afinación/octava)`:'';
 function resegment(){if(!S.A||S.midi)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,Math.max(minD,0.07));S.mm=r.mt;S.tun=r.tun;{const y=S.yam&&S.yam.inst,h=detectInstr(S.A,r.notes,r.mt);S.voiceSong=(y||h)==='choir_aahs';S.autoInstr=y&&y!=='choir_aahs'?y:(h&&h!=='choir_aahs'?h:'acoustic_grand_piano')}
-  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));S.chordSrc=ns;S.chordFrom='ai';if(S.det==='melody'){const poly=!S.voiceSong&&/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
-    ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
+  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));S.fixN=tuneFix(ns);S.chordSrc=ns;S.chordFrom='ai';if(S.det==='melody'){const poly=!S.voiceSong&&/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
+    ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);if(S.det==='melody')S.fixN+=f0Fix(ns);snapOnsets(ns);ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);
+    S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:n.cents||0}))}
   else{S.notes=r.notes;S.chordSrc=r.notes;S.chordFrom='melody'}
   if(S.det!=='all'&&$('#legato').checked)S.notes=legato(S.notes);
-  S.sel=-1;render();instUI();if(curInstr())sample(curInstr(),60);if(S.A&&!rec)setStatus(S.notes.length+(S.det==='all'?' notas (con acordes)':' notas')+(S.det!=='classic'&&S.bp?' · detectadas con IA':''))}
+  S.sel=-1;render();instUI();if(curInstr())sample(curInstr(),60);if(S.A&&!rec)setStatus(S.notes.length+(S.det==='all'?' notas (con acordes)':' notas')+(S.det!=='classic'&&S.bp?' · detectadas con IA':'')+fixMsg())}
 function render(){
   const N=S.notes;S.colors=null;{let lo=57,hi=72;if(N.length){lo=Infinity;hi=-Infinity;for(const n of N){if(n.midi<lo)lo=n.midi;if(n.midi>hi)hi=n.midi}lo-=2;hi+=2;while(hi-lo<12){lo--;hi++}}S.range=[lo,hi]}
   const G=groups(N);S.groups=G;
