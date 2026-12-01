@@ -301,7 +301,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
       <div class="set">
         <div><label for="sens">Sensibilidad <span id="vSens">60</span></label><input id="sens" type="range" min="0" max="100" value="60"><small>Súbela si se pierden notas suaves; bájala si aparecen notas por ruido de fondo.</small></div>
         <div><label class="chk" style="margin:0"><input type="checkbox" id="legato" checked> Unir las notas en una melodía continua</label><small>Quita cortes y notas sueltas para que la melodía se lea y suene de corrido (no aplica al modo “Todas las notas”).</small></div>
-        <div><label for="minD">Duración mínima de nota <span id="vMin">90</span> ms</label><input id="minD" type="range" min="30" max="300" step="10" value="90"><small>Las notas más cortas que esto se descartan. Súbela si salen notas “fantasma”.</small></div>
+        <div><label for="minD">Duración mínima de nota <span id="vMin">50</span> ms</label><input id="minD" type="range" min="20" max="300" step="10" value="50"><small>Las notas más cortas que esto se descartan. Súbela si salen notas “fantasma”.</small></div>
       </div>
     </details>
     <p class="note">Funciona mejor con melodías de una sola voz y poco ruido. Con canciones completas (acordes, batería, varios instrumentos) detecta solo el sonido dominante y puede equivocarse. Con “Buscar canción” puedes escribir el nombre o pegar un enlace (YouTube, Spotify, Audiomack, SoundCloud…); en Android también puedes compartir el enlace a “Notas”. Con “Grabar” cantas o tocas directo al micrófono; al detener, se analiza la grabación. En Android, con la app instalada, puedes compartir un audio desde WhatsApp u otra app y elegir “Notas”.</p>
@@ -385,7 +385,7 @@ function bpJob(msg,transfer,onMsg){return new Promise((res,rej)=>{
   bpW.onerror=e=>{S.bpJob=null;rej(new Error(e.message||'no se pudo iniciar la IA de notas'))};
   bpW.postMessage(msg,transfer)})}
 async function toMonoAt(buf,sr){const oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*sr)),sr),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
-const bpParams=()=>{const sens=+$('#sens').value/100,minD=+$('#minD').value/1000;return {onset:+(0.65-0.35*sens).toFixed(3),frame:+(0.38-0.2*sens).toFixed(3),minLen:Math.max(3,Math.round(Math.min(minD,0.12)*86.13))}};
+const bpParams=()=>{const sens=+$('#sens').value/100,minD=+$('#minD').value/1000;return {onset:+(0.65-0.35*sens).toFixed(3),frame:+(0.38-0.2*sens).toFixed(3),minLen:3}};
 let bpT=0;function rethreshold(){if(S.det==='classic'||!S.bp){resegment();return}clearTimeout(bpT);bpT=setTimeout(async()=>{try{const d=await bpJob({type:'notes',...bpParams()});S.bp=d.notes}catch(e){}resegment()},220)}
 async function runAI(buf,label,pre){
   const b0=S.buf;S.bp=null;
@@ -400,22 +400,22 @@ function dropGhosts(ns){return ns.filter(n=>!ns.some(m=>{if(m===n||Math.abs(m.t-
 // Melodía de instrumentos de teclado o cuerda: la voz más aguda (mano derecha), ignorando notas débiles de relleno
 function topLine(ns){
   ns=dropGhosts(ns).sort((a,b)=>a.t-b.t);
-  const strong=ns.filter(n=>{let mx=0;for(const m of ns){if(m.t>n.t+0.6)break;if(m.t+m.d>n.t-0.6&&m.a>mx)mx=m.a}return n.a>=mx*0.3});
+  const strong=ns.filter(n=>{let mx=0;for(const m of ns){if(m.t>n.t+0.6)break;if(m.t+m.d>n.t-0.6&&m.a>mx)mx=m.a}return n.a>=mx*0.18});
   const keep=strong.filter(n=>{const mid=n.t+Math.min(n.d,0.5)*0.5;return !strong.some(m=>m!==n&&m.midi>n.midi&&m.t<=mid+0.02&&m.t+m.d>=mid&&m.a>=n.a*0.45)});
   for(let i=0;i<keep.length-1;i++){const a=keep[i],b=keep[i+1];if(a.t+a.d>b.t)a.d=Math.max(0.05,b.t-a.t)}
   return keep.map(n=>({...n}));
 }
 function melodyPath(ns){
   ns=ns.slice().sort((a,b)=>a.t-b.t);if(!ns.length)return [];
-  const dt=0.04,T=Math.ceil((Math.max(...ns.map(n=>n.t+n.d))+dt)/dt),act=Array.from({length:T},()=>[]);
+  const dt=0.02,T=Math.ceil((Math.max(...ns.map(n=>n.t+n.d))+dt)/dt),act=Array.from({length:T},()=>[]);
   ns.forEach((n,i)=>{for(let k=Math.max(0,Math.floor(n.t/dt));k<Math.min(T,Math.ceil((n.t+n.d)/dt));k++)act[k].push(i)});
   const sc=i=>{const n=ns[i];let s=n.a;if(n.midi>=50&&n.midi<=86)s+=0.12;if(n.midi<45)s-=0.25;return s};
   // estado -1 = silencio
   let prev=new Map([[-1,0]]);const back=[];
   for(let k=0;k<T;k++){const cur=new Map(),bk=new Map(),states=[-1,...act[k]],maxA=act[k].length?Math.max(...act[k].map(sc)):0;
     for(const s of states){const gain=s<0?(act[k].length?-0.35*maxA:0):sc(s);let best=-Infinity,bs=-1;
-      for(const [p,v] of prev){let pen=0;if(p!==s){if(p>=0&&s>=0){const j=Math.abs(ns[p].midi-ns[s].midi);pen=0.12+0.025*Math.min(j,12)+(j>=12?0.3:0)}else pen=0.08;
-          if(s>=0&&p>=0&&ns[s].t<k*dt-0.12&&p!==s)pen+=0.25}
+      for(const [p,v] of prev){let pen=0;if(p!==s){if(p>=0&&s>=0){const j=Math.abs(ns[p].midi-ns[s].midi);pen=0.03+0.008*Math.min(j,12)+(j>=12?0.12:0)}else pen=0.03;
+          if(s>=0&&p>=0&&ns[s].t<k*dt-0.08&&p!==s)pen+=0.15}
         const v2=v-pen;if(v2>best){best=v2;bs=p}}
       cur.set(s,best+gain);bk.set(s,bs)}
     back.push(bk);prev=cur}
@@ -423,7 +423,7 @@ function melodyPath(ns){
   const path=new Array(T);for(let k=T-1;k>=0;k--){path[k]=s;s=back[k].get(s)}
   const out=[];let k=0;
   while(k<T){const s=path[k];if(s<0){k++;continue}let e=k;while(e<T&&path[e]===s)e++;const n=ns[s],t=Math.max(n.t,k*dt),end=Math.min(n.t+n.d,e*dt);
-    if(end-t>0.06)out.push({...n,t,d:end-t});k=e}
+    if(end-t>0.03)out.push({...n,t,d:end-t});k=e}
   return out;
 }
 function skyline(ns){
@@ -470,16 +470,15 @@ function legato(ns){
   for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1];if(a.t+a.d>b.t)a.d=Math.max(0.03,b.t-a.t)}
   // 2) notas sueltas muy cortas entre dos notas parecidas (saltos falsos de octava o ruido)
   for(let k=0;k<3;k++)for(let i=1;i<ns.length-1;i++){const p=ns[i-1],n=ns[i],q=ns[i+1];
-    if(n.d<0.12&&Math.abs(p.midi-q.midi)<=2&&Math.abs(n.midi-p.midi)>=5){if(p.midi===q.midi&&q.t-(n.t+n.d)<0.05){p.d=q.t+q.d-p.t;ns.splice(i,2)}else{p.d=n.t+n.d-p.t;ns.splice(i,1)}i--}}
-  for(let i=1;i<ns.length;i++){const p=ns[i-1],n=ns[i];if(n.d<0.07&&n.t-(p.t+p.d)<0.05){p.d=n.t+n.d-p.t;ns.splice(i,1);i--}}
+    if(n.d<0.06&&Math.abs(p.midi-q.midi)<=1&&Math.abs(n.midi-p.midi)>=7&&Math.abs(n.midi-q.midi)>=7){if(p.midi===q.midi&&q.t-(n.t+n.d)<0.05){p.d=q.t+q.d-p.t;ns.splice(i,2)}else{p.d=n.t+n.d-p.t;ns.splice(i,1)}i--}}
   // 3) fragmentos de la misma nota separados por un corte mínimo → una sola nota
-  for(let i=1;i<ns.length;i++){const p=ns[i-1],n=ns[i],gap=n.t-(p.t+p.d);if(n.midi===p.midi&&gap<0.045&&(n.d<0.15||p.d<0.15)){p.d=n.t+n.d-p.t;ns.splice(i,1);i--}}
+  for(let i=1;i<ns.length;i++){const p=ns[i-1],n=ns[i],gap=n.t-(p.t+p.d);if(n.midi===p.midi&&gap<0.03&&(n.d<0.05||p.d<0.05)){p.d=n.t+n.d-p.t;ns.splice(i,1);i--}}
   // 4) rellena los huecos cortos: cada nota dura hasta que empieza la siguiente (los silencios largos se respetan)
   for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1],gap=b.t-(a.t+a.d);if(gap>0&&gap<0.4)a.d=b.t-a.t}
   return ns;
 }
-function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,minD);S.mm=r.mt;S.tun=r.tun;S.autoInstr=(S.yam&&S.yam.inst)||detectInstr(S.A,r.notes,r.mt);
-  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=Math.min(minD,0.06)).map(n=>({...n}));if(S.det==='melody'){const poly=/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
+function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,Math.max(minD,0.07));S.mm=r.mt;S.tun=r.tun;S.autoInstr=(S.yam&&S.yam.inst)||detectInstr(S.A,r.notes,r.mt);
+  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));if(S.det==='melody'){const poly=/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
     ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
   else S.notes=r.notes;
   if(S.det!=='all'&&$('#legato').checked)S.notes=legato(S.notes);
