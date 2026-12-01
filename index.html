@@ -103,6 +103,12 @@ body.locked>:not(#auth):not(#toast):not(#probe){display:none!important}
 .lrow{display:flex;gap:8px;align-items:stretch;margin-top:8px}.lopen{flex:1;text-align:start;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:52px}
 .lopen:hover{border-color:var(--acc)}.lopen b{display:block}.lopen small{color:var(--mut)}
 @media(max-width:600px){.ubar{justify-content:space-between;grid-column:1/-1}}
+.msteps{margin:10px 0;padding-left:20px;display:grid;gap:12px}.msteps li{padding-left:4px}
+.msteps input[type=search]{display:block;width:100%;margin:8px 0;font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.mlinks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.mlink{display:block;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.mlink:hover{border-color:var(--acc)}.mlink b{color:var(--acc);display:block}.mlink small{color:var(--mut)}
+#mTracks{display:grid;gap:6px;margin:8px 0}.mtr{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;min-height:48px}
+.mtr input{width:20px;height:20px;accent-color:var(--acc)}.mtr small{color:var(--mut);margin-left:auto;text-align:right}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:15px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.25)}#toast.err{background:#d6283b;color:#fff}
 #sp{padding-top:0}
 .inst{border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;background:var(--card)}
@@ -214,12 +220,25 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   <div class="actions">
     <span class="btn pri upl">Subir audio<input id="file" type="file" aria-label="Subir audio"></span>
     <div class="ubar" id="uBar" hidden><span id="uMail"></span><button class="linkbtn" id="uOut" type="button">Cerrar sesión</button></div>
+    <button class="btn pri" id="sheetBtn" type="button">Notas exactas</button>
     <button class="btn" id="libBtn" type="button">Mis canciones <span id="libCount"></span></button>
     <div class="recgrp"><button class="btn rec" id="rec">● Grabar</button><button class="linkbtn" id="recMic" type="button" hidden>o usar micrófono</button></div>
     <button class="btn" id="spBtn">Buscar canción</button>
     <p class="hint desk">También puedes arrastrar un archivo de audio aquí.</p>
   </div>
 </header>
+<section id="sheet" class="band" hidden>
+  <div class="sppanel"><div class="bar" style="justify-content:space-between"><h2 style="margin:0">Notas exactas de una canción</h2><button class="btn" id="sheetX" aria-label="Cerrar">✕</button></div>
+    <ol class="msteps">
+      <li><b>Busca la canción</b> en uno de estos sitios (se abren en otra pestaña):
+        <input id="mQ" type="search" placeholder="Nombre de la canción y artista" autocomplete="off"><div id="mLinks" class="mlinks"></div></li>
+      <li><b>Descarga el archivo MIDI</b> (botón “Download” → “MIDI”). En MuseScore necesitas una cuenta gratis; algunas partituras son de pago.</li>
+      <li><b>Ábrelo aquí:</b> <span class="btn upl">Abrir archivo MIDI<input id="mFile" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi" aria-label="Abrir archivo MIDI"></span></li>
+    </ol>
+    <div id="mTracks"></div>
+    <small class="ihint">Un MIDI trae las notas tal como están escritas, sin adivinar: verás cada nota en el rollo y en el teclado, con el sonido del instrumento y a la velocidad que quieras.</small>
+  </div>
+</section>
 <section id="lib" class="band" hidden>
   <div class="sppanel"><div class="bar" style="justify-content:space-between"><h2 style="margin:0">Mis canciones</h2><button class="btn" id="libX" aria-label="Cerrar">✕</button></div>
     <p class="spmsg">Tu espacio privado: solo tú puedes ver y abrir estas canciones.</p><div id="libList"></div></div>
@@ -477,7 +496,7 @@ function legato(ns){
   for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1],gap=b.t-(a.t+a.d);if(gap>0&&gap<0.4)a.d=b.t-a.t}
   return ns;
 }
-function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,Math.max(minD,0.07));S.mm=r.mt;S.tun=r.tun;S.autoInstr=(S.yam&&S.yam.inst)||detectInstr(S.A,r.notes,r.mt);
+function resegment(){if(!S.A||S.midi)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,Math.max(minD,0.07));S.mm=r.mt;S.tun=r.tun;S.autoInstr=(S.yam&&S.yam.inst)||detectInstr(S.A,r.notes,r.mt);
   if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=0.03).map(n=>({...n}));if(S.det==='melody'){const poly=/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
     ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
   else S.notes=r.notes;
@@ -486,16 +505,16 @@ function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value
 function render(){
   const N=S.notes;S.colors=null;{let lo=57,hi=72;if(N.length){lo=Infinity;hi=-Infinity;for(const n of N){if(n.midi<lo)lo=n.midi;if(n.midi>hi)hi=n.midi}lo-=2;hi+=2;while(hi-lo<12){lo--;hi++}}S.range=[lo,hi]}
   const G=groups(N);S.groups=G;
-  $('#seq').textContent=S.A?(N.length?G.map(g=>{const ms=g.idx.map(i=>N[i].midi);if(ms.length===1)return nm(ms[0]);const c=chordName(ms);return c?'['+c+']':ms.map(nm).join('+')}).join('  '):'No encontré notas claras. Prueba subir la sensibilidad.'):'—';
+  $('#seq').textContent=(S.A||S.midi)?(N.length?G.map(g=>{const ms=g.idx.map(i=>N[i].midi);if(ms.length===1)return nm(ms[0]);const c=chordName(ms);return c?'['+c+']':ms.map(nm).join('+')}).join('  '):'No encontré notas claras. Prueba subir la sensibilidad.'):'—';
   $('#sN').textContent=N.length;
   if(N.length){const ms=N.map(n=>n.midi);$('#sR').textContent=nm(Math.min(...ms))+' – '+nm(Math.max(...ms))}else $('#sR').textContent='—';
-  $('#sK').textContent=keyOf(N);$('#sT').textContent=S.A&&N.length?(440*2**((S.tun||0)/12)).toFixed(1)+' Hz':'—';$('#sD').textContent=S.buf?S.dur.toFixed(1)+' s':'—';
+  $('#sK').textContent=keyOf(N);$('#sT').textContent=S.A&&!S.midi&&N.length?(440*2**((S.tun||0)/12)).toFixed(1)+' Hz':'—';$('#sD').textContent=S.buf?S.dur.toFixed(1)+' s':'—';
   const GL=S.showAll?G:G.slice(0,240);
   $('#chips').innerHTML=GL.map(g=>{const ns=g.idx.map(i=>N[i]),ms=ns.map(n=>n.midi).sort((a,b)=>a-b),c=ms.length>1?chordName(ms):'',on=g.idx.includes(S.sel),d=Math.max(...ns.map(n=>n.d));
     return `<button class="chip${on?' on':''}${ms.length>1?' chord':''}" data-i="${g.idx[0]}"><b>${c||ms.map(nm).join(' ')}</b>${c?`<small>${ms.map(nm).join(' ')}</small>`:''}<span>${g.t.toFixed(2)} s · ${Math.round(d*1000)} ms</span></button>`}).join('');
   if(GL.length<G.length)$('#chips').insertAdjacentHTML('beforeend',`<button class="btn" id="chMore" type="button">Mostrar todas (${G.length})</button>`);
   renderKb();
-  ['#pOrig','#pNotes'].forEach(s=>$(s).disabled=!S.buf);
+  $('#pOrig').disabled=!S.buf;$('#pNotes').disabled=!(S.notes&&S.notes.length);
   draw();
 }
 // Rollo de piano
@@ -596,7 +615,7 @@ function tone(m,when,d,vol=.22){const a=getAC(),o=a.createOscillator(),g=a.creat
   o.connect(g);g.connect(a.destination);o.start(when);o.stop(when+d+.03);return o}
 function follow(){if(!S.geo)return;const px=GUT+playT*S.geo.sc,sl=wrap.scrollLeft,vw=wrap.clientWidth;if(px>sl+vw-60||px<sl+GUT)wrap.scrollLeft=Math.max(0,px-GUT-40)}
 async function play(kind,from=0){
-  stop();if(!S.buf)return;const a=getAC();try{await a.resume()}catch(e){}let bufs=null;const inst=curInstr();
+  stop();if(!S.buf&&!(kind==='notes'&&S.notes.length))return;const a=getAC();try{await a.resume()}catch(e){}let bufs=null;const inst=curInstr();
   if(kind==='notes'){if(!S.notes.length)return;const prev=statusEl.textContent;setStatus('Cargando el sonido de '+instName(inst).toLowerCase()+'…');bufs=await loadSet(inst,S.notes.map(n=>n.midi));setStatus(prev);
     if(![...bufs.values()].some(Boolean))toast('No pude cargar el sonido del instrumento (revisa tu conexión). Se usará un sonido simple.',true)}
   const now=a.currentTime+.06;let end;
@@ -680,7 +699,7 @@ function resetInst(){S.inst=null;S.voz=null;S.instMel=null;S.guided=false;$('#iC
 function resetLyr(){S.lyr=null;S.lyrView=null;S.lrFull=null;S.lrRes=null;$('#lyrics').innerHTML='';$('#lRes').innerHTML='';$('#lInst').hidden=true;$('#lSync').hidden=true;$('#lOther').hidden=true;$('#lCopy').hidden=true;$('#lCancel').hidden=true;
   $('#lGo').disabled=!S.buf;$('#lName').value=S.track?S.track.name:'';$('#lArtist').value=S.track?S.track.artist:'';
   $('#lMsg').textContent='Busca la letra exacta de la canción en una base de datos de letras. Si no está, “Reconocer con IA” la saca escuchando el audio.'}
-function resetSong(){cancelLane('inst');cancelLane('lyr');S.aiVoc=null;S.aiFor=null;S.vocP=null;resetInst();resetLyr()}
+function resetSong(){S.midi=null;if($('#mTracks'))$('#mTracks').innerHTML='';cancelLane('inst');cancelLane('lyr');S.aiVoc=null;S.aiFor=null;S.vocP=null;resetInst();resetLyr()}
 function isMono(buf){if(buf.numberOfChannels<2)return true;const L=buf.getChannelData(0),R=buf.getChannelData(1),st=Math.max(1,Math.floor(L.length/200000));let s=0,m=0;
   for(let i=0;i<L.length;i+=st){const a=L[i],b=R[i];s+=(a-b)*(a-b);m+=(a+b)*(a+b)}return s<m*0.002}
 const newBuf=(chs,sr)=>{const b=getAC().createBuffer(chs.length,chs[0].length,sr);chs.forEach((c,i)=>b.getChannelData(i).set(c));return b};
@@ -869,6 +888,76 @@ $('#lRes').addEventListener('click',e=>{const b=e.target.closest('.spit');if(b)u
 $('#lOther').addEventListener('click',()=>{$('#lMsg').textContent='Elige la letra correcta:';showLrList()});
 $('#lSync').addEventListener('click',syncLyrics);
 $('#lCopy').addEventListener('click',async()=>{const t=(S.lyrView||[]).map(l=>l.t).join('\n');try{await navigator.clipboard.writeText(t);$('#lCopy').textContent='Copiada'}catch(e){$('#lCopy').textContent='No se pudo copiar'}setTimeout(()=>$('#lCopy').textContent='Copiar letra',1600)});
+// ---- Notas exactas: abrir un archivo MIDI (partitura digital) ----
+const GM2=p=>p<=3?'acoustic_grand_piano':p<=5?'electric_piano_1':p<=7?'acoustic_grand_piano':p<=15?'marimba':p<=23?(p===21?'accordion':'drawbar_organ'):p===24?'acoustic_guitar_nylon':p===25?'acoustic_guitar_steel':p<=31?'electric_guitar_clean':p<=39?(p===32?'acoustic_bass':'electric_bass_finger'):p===40||p===41?'violin':p<=43?'cello':p===46?'orchestral_harp':p<=51?'cello':p<=55?'choir_aahs':p<=63?'trumpet':p<=67?'alto_sax':p<=79?'flute':p<=87?'lead_1_square':p<=95?'drawbar_organ':'acoustic_grand_piano';
+function parseMidi(ab){
+  const d=new DataView(ab);let p=0;const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(d.getUint8(p+i));p+=n;return s};
+  const u32=()=>{const v=d.getUint32(p);p+=4;return v},u16=()=>{const v=d.getUint16(p);p+=2;return v},vlq=()=>{let v=0,b;do{b=d.getUint8(p++);v=(v<<7)|(b&127)}while(b&128);return v};
+  if(str(4)!=='MThd')throw new Error('no es un archivo MIDI');const hl=u32(),fmt=u16(),nt=u16(),div=u16();p+=hl-6;
+  if(div&0x8000)throw new Error('formato de tiempo SMPTE no soportado');
+  const tempos=[[0,500000]],tracks=[];
+  for(let t=0;t<nt&&p<ab.byteLength;t++){
+    const id=str(4),len=u32(),end=p+len;if(id!=='MTrk'){p=end;continue}
+    let tick=0,run=0;const tr={name:'',prog:[],notes:[],on:{}};
+    while(p<end){tick+=vlq();let st=d.getUint8(p);if(st<0x80)st=run;else{p++;if(st<0xF0)run=st}
+      if(st===0xFF){const ty=d.getUint8(p++),l=vlq();if(ty===0x51)tempos.push([tick,(d.getUint8(p)<<16)|(d.getUint8(p+1)<<8)|d.getUint8(p+2)]);else if(ty===0x03&&!tr.name)tr.name=new TextDecoder().decode(new Uint8Array(ab,p,l));p+=l;continue}
+      if(st===0xF0||st===0xF7){p+=vlq();continue}
+      const ty=st&0xF0,ch=st&15;
+      if(ty===0xC0||ty===0xD0){const v=d.getUint8(p++);if(ty===0xC0)tr.prog[ch]=v;continue}
+      const a=d.getUint8(p++),b=d.getUint8(p++);
+      if(ty===0x90&&b>0){(tr.on[ch*128+a]=tr.on[ch*128+a]||[]).push([tick,b])}
+      else if(ty===0x80||(ty===0x90&&b===0)){const s=(tr.on[ch*128+a]||[]).shift();if(s)tr.notes.push({ch,midi:a,t0:s[0],t1:tick,v:s[1]})}
+    }
+    p=end;tracks.push(tr);
+  }
+  // ticks → segundos con todos los cambios de tempo
+  tempos.sort((a,b)=>a[0]-b[0]);const seg=[];let sec=0;for(let i=0;i<tempos.length;i++){const [tk,us]=tempos[i];if(i){const [pt,pu]=tempos[i-1];sec+=(tk-pt)*pu/1e6/div}seg.push([tk,sec,us])}
+  const T=tk=>{let i=seg.length-1;while(i>0&&seg[i][0]>tk)i--;return seg[i][1]+(tk-seg[i][0])*seg[i][2]/1e6/div};
+  const out=[];
+  tracks.forEach((tr,i)=>{const byCh={};for(const n of tr.notes){if(n.ch===9)continue;(byCh[n.ch]=byCh[n.ch]||[]).push(n)}
+    for(const ch in byCh){const ns=byCh[ch].map(n=>({midi:n.midi,t:T(n.t0),d:Math.max(0.03,T(n.t1)-T(n.t0)),a:n.v/127})).sort((a,b)=>a.t-b.t);
+      const prog=tr.prog[ch]??0;out.push({name:tr.name.trim()||('Pista '+(out.length+1)),prog,inst:GM2(prog),notes:ns,avg:ns.reduce((s,n)=>s+n.midi,0)/ns.length})}});
+  if(!out.length)throw new Error('el archivo no tiene notas');
+  return out;
+}
+function guessMelody(tr){
+  const mx=Math.max(...tr.map(t=>t.notes.length));let best=0,bs=-1e9;
+  tr.forEach((t,i)=>{let s=t.avg+(t.notes.length>=mx*0.15?0:-40);if(/melod|vocal|voice|voz|canto|lead|solo|right|derech|r\.?h\.?\b|soprano|tema/i.test(t.name))s+=30;if(/bass|bajo|drum|bater|left|izq|acomp|chord|acorde|pad/i.test(t.name))s-=30;if(s>bs){bs=s;best=i}});
+  return best;
+}
+function midiUI(){
+  const M=S.midi;if(!M){$('#mTracks').innerHTML='';return}
+  $('#mTracks').innerHTML=`<p class="spmsg" style="margin:0 0 6px"><b>${esc(M.name)}</b> · ${M.tracks.length} ${M.tracks.length===1?'pista':'pistas'} · ${fmtT(M.dur)}. Elige qué ver:</p>`+
+    M.tracks.map((t,i)=>`<label class="mtr"><input type="checkbox" data-i="${i}" ${M.sel.includes(i)?'checked':''}> <b>${esc(t.name)}</b><small>${instName(t.inst)} · ${t.notes.length} notas${i===M.mel?' · melodía':''}</small></label>`).join('')+
+    `<label class="chk" style="margin-top:6px"><input type="checkbox" id="mTop" ${M.top?'checked':''}> Solo la melodía (la nota más aguda de las pistas elegidas)</label>`;
+}
+function applyMidi(){
+  const M=S.midi;if(!M)return;stop();let ns=[];for(const i of M.sel)ns.push(...M.tracks[i].notes.map(n=>({...n})));
+  ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);if(M.top&&ns.length)ns=topLine(ns);
+  S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}));S.dur=Math.max(M.dur,S.buf?S.buf.duration:0);S.det=M.top?'melody':'all';detUI();
+  const ins=M.tracks[M.sel[0]]||M.tracks[M.mel];S.autoInstr=ins?ins.inst:'acoustic_grand_piano';S.sel=-1;
+  $('#resTitle').textContent=M.top?'Melodía (partitura MIDI)':'Notas de la partitura (MIDI)';render();instUI();
+  setStatus(S.notes.length+' notas exactas de la partitura');wrap.scrollLeft=0;
+}
+async function openMidi(f){
+  try{const tracks=parseMidi(await f.arrayBuffer()),mel=guessMelody(tracks),dur=Math.max(...tracks.map(t=>Math.max(...t.notes.map(n=>n.t+n.d))));
+    S.A=null;S.bp=null;S.midi={name:f.name.replace(/\.(mid|midi|kar)$/i,''),tracks,mel,sel:[mel],top:true,dur};
+    if(!S.buf){$('#fname').textContent=S.midi.name+' (partitura)'}
+    midiUI();applyMidi();toast('Partitura abierta: '+tracks[mel].name+' como melodía.');document.querySelector('.stage').scrollIntoView({behavior:'smooth'})}
+  catch(e){toast('No pude leer ese archivo MIDI ('+(e.message||e)+').',true)}
+}
+function sheetLinks(){
+  const q=($('#mQ').value||'').trim();const e=encodeURIComponent(q);
+  const L=[['MuseScore','partituras y MIDI de la comunidad',`https://musescore.com/sheetmusic?text=${e}`],['Songsterr','tablaturas de guitarra, bajo y batería',`https://www.songsterr.com/?pattern=${e}`],
+    ['Ultimate Guitar','acordes y tablaturas',`https://www.ultimate-guitar.com/search.php?search_type=title&value=${e}`],['Hooktheory','melodía y acordes de canciones populares',`https://www.hooktheory.com/theorytab/results/query/${e}`],
+    ['IMSLP','partituras clásicas libres (dominio público)',`https://imslp.org/index.php?search=${e}&title=Special%3ASearch`]];
+  $('#mLinks').innerHTML=q?L.map(([n,d,u])=>`<a class="mlink" href="${u}" target="_blank" rel="noopener"><b>${n} ↗</b><small>${d}</small></a>`).join(''):'<p class="spmsg">Escribe el nombre de la canción para buscarla.</p>';
+}
+$('#sheetBtn').addEventListener('click',()=>{const p=$('#sheet');p.hidden=!p.hidden;if(!p.hidden){if(!$('#mQ').value&&S.track)$('#mQ').value=[S.track.name,S.track.artist].filter(Boolean).join(' ');sheetLinks();p.scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#sheetX').addEventListener('click',()=>$('#sheet').hidden=true);
+$('#mQ').addEventListener('input',sheetLinks);
+$('#mFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)openMidi(f);e.target.value=''});
+$('#mTracks').addEventListener('change',e=>{const M=S.midi;if(!M)return;if(e.target.id==='mTop')M.top=e.target.checked;else{const i=+e.target.dataset.i;M.sel=e.target.checked?[...new Set([...M.sel,i])]:M.sel.filter(x=>x!==i);if(!M.sel.length)M.sel=[i]}midiUI();applyMidi()});
 // Grabación sin compresión (AudioWorklet). En computador puede grabar directo el audio de esta pestaña.
 let rec=null,recMod=null,toastT=0;
 function toast(t,err,ms){const el=$('#toast');el.textContent=t;el.classList.toggle('err',!!err);el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,ms||(err?9000:4000));const h=$('#lkHint');if(h&&err)h.textContent=t;if(err)setStatus(t,true)}
