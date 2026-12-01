@@ -247,7 +247,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
       </div>
       <span class="keys desk">Barra espaciadora: reproducir o parar</span>
       <label class="isel">Velocidad <select id="spdSel"><option value="1">Normal</option><option value="0.75">Lenta (75%)</option><option value="0.5">Muy lenta (50%)</option></select></label>
-      <label class="isel">Sonido <select id="instSel"><option value="auto">Automático</option><option value="acoustic_grand_piano">Piano</option><option value="acoustic_guitar_nylon">Guitarra (nylon)</option><option value="acoustic_guitar_steel">Guitarra (acero)</option><option value="electric_guitar_clean">Guitarra eléctrica</option><option value="electric_bass_finger">Bajo</option><option value="violin">Violín</option><option value="cello">Chelo</option><option value="flute">Flauta</option><option value="trumpet">Trompeta</option><option value="alto_sax">Saxofón</option><option value="choir_aahs">Voces</option></select></label>
+      <label class="isel">Sonido <select id="instSel"><option value="auto">Automático</option><option value="acoustic_grand_piano">Piano</option><option value="acoustic_guitar_nylon">Guitarra (nylon)</option><option value="acoustic_guitar_steel">Guitarra (acero)</option><option value="electric_guitar_clean">Guitarra eléctrica</option><option value="electric_bass_finger">Bajo</option><option value="violin">Violín</option><option value="cello">Chelo</option><option value="flute">Flauta</option><option value="trumpet">Trompeta</option><option value="alto_sax">Saxofón</option><option value="choir_aahs">Voces</option><option value="electric_piano_1">Piano eléctrico</option><option value="drawbar_organ">Órgano</option><option value="orchestral_harp">Arpa</option><option value="accordion">Acordeón</option><option value="marimba">Marimba</option><option value="acoustic_bass">Contrabajo</option><option value="lead_1_square">Sintetizador</option></select></label>
       <div class="seg" role="group" aria-label="Notación"><button id="nEs" class="on">Do Re Mi</button><button id="nEn">C D E</button></div>
     </div>
   </div>
@@ -385,18 +385,30 @@ function bpJob(msg,transfer,onMsg){return new Promise((res,rej)=>{
   bpW.onerror=e=>{S.bpJob=null;rej(new Error(e.message||'no se pudo iniciar la IA de notas'))};
   bpW.postMessage(msg,transfer)})}
 async function toMonoAt(buf,sr){const oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*sr)),sr),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
+const bpParams=()=>{const sens=+$('#sens').value/100,minD=+$('#minD').value/1000;return {onset:+(0.65-0.35*sens).toFixed(3),frame:+(0.38-0.2*sens).toFixed(3),minLen:Math.max(3,Math.round(Math.min(minD,0.12)*86.13))}};
+let bpT=0;function rethreshold(){if(S.det==='classic'||!S.bp){resegment();return}clearTimeout(bpT);bpT=setTimeout(async()=>{try{const d=await bpJob({type:'notes',...bpParams()});S.bp=d.notes}catch(e){}resegment()},220)}
 async function runAI(buf,label,pre){
   const b0=S.buf;S.bp=null;
-  try{const x=(await toMonoAt(buf,22050)).slice(),d=await bpJob({type:'run',x},[x.buffer],t=>setStatus((pre||'')+t));
+  try{const x=(await toMonoAt(buf,22050)).slice(),d=await bpJob({type:'run',x,...bpParams()},[x.buffer],t=>setStatus((pre||'')+t));
     if(S.buf!==b0)return;S.bp=d.notes;S.bpFrom=label||'canción';resegment();setStatus(S.notes.length+' notas detectadas con IA'+(label?' ('+label+')':''))}
   catch(e){if(S.buf!==b0)return;S.det='classic';detUI();resegment();toast('No pude usar la IA de notas ('+(e.message||'error')+'). Usé la detección rápida.',true)}
 }
 // Melodía: en cada momento se queda con la nota más aguda que suena (suele ser la voz o el instrumento principal)
 // Línea melódica principal: sigue la nota más fuerte y continua (no simplemente la más aguda), evitando saltos y notas de fondo
+// Quita "notas fantasma": armónicos que la IA anota una octava (o más) arriba de una nota real
+function dropGhosts(ns){return ns.filter(n=>!ns.some(m=>{if(m===n||Math.abs(m.t-n.t)>=0.07||m.d<n.d*0.6)return false;const j=n.midi-m.midi;return (j===12&&n.a<m.a*0.7)||((j===19||j===24)&&n.a<m.a*0.5)}))}
+// Melodía de instrumentos de teclado o cuerda: la voz más aguda (mano derecha), ignorando notas débiles de relleno
+function topLine(ns){
+  ns=dropGhosts(ns).sort((a,b)=>a.t-b.t);
+  const strong=ns.filter(n=>{let mx=0;for(const m of ns){if(m.t>n.t+0.6)break;if(m.t+m.d>n.t-0.6&&m.a>mx)mx=m.a}return n.a>=mx*0.3});
+  const keep=strong.filter(n=>{const mid=n.t+Math.min(n.d,0.5)*0.5;return !strong.some(m=>m!==n&&m.midi>n.midi&&m.t<=mid+0.02&&m.t+m.d>=mid&&m.a>=n.a*0.45)});
+  for(let i=0;i<keep.length-1;i++){const a=keep[i],b=keep[i+1];if(a.t+a.d>b.t)a.d=Math.max(0.05,b.t-a.t)}
+  return keep.map(n=>({...n}));
+}
 function melodyPath(ns){
   ns=ns.slice().sort((a,b)=>a.t-b.t);if(!ns.length)return [];
   const dt=0.04,T=Math.ceil((Math.max(...ns.map(n=>n.t+n.d))+dt)/dt),act=Array.from({length:T},()=>[]);
-  ns.forEach((n,i)=>{for(let k=Math.floor(n.t/dt);k<Math.min(T,Math.ceil((n.t+n.d)/dt));k++)act[k].push(i)});
+  ns.forEach((n,i)=>{for(let k=Math.max(0,Math.floor(n.t/dt));k<Math.min(T,Math.ceil((n.t+n.d)/dt));k++)act[k].push(i)});
   const sc=i=>{const n=ns[i];let s=n.a;if(n.midi>=50&&n.midi<=86)s+=0.12;if(n.midi<45)s-=0.25;return s};
   // estado -1 = silencio
   let prev=new Map([[-1,0]]);const back=[];
@@ -466,8 +478,8 @@ function legato(ns){
   for(let i=0;i<ns.length-1;i++){const a=ns[i],b=ns[i+1],gap=b.t-(a.t+a.d);if(gap>0&&gap<0.4)a.d=b.t-a.t}
   return ns;
 }
-function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,minD);S.mm=r.mt;S.tun=r.tun;S.autoInstr=detectInstr(S.A,r.notes,r.mt);
-  if(S.det!=='classic'&&S.bp){const thr=0.06+0.34*(1-sens);let ns=S.bp.filter(n=>n.a>=thr&&n.d>=minD*0.8).map(n=>({...n}));if(S.det==='melody')ns=melodyPath(ns);
+function resegment(){if(!S.A)return;S.showAll=false;const sens=+$('#sens').value/100,minD=+$('#minD').value/1000,r=segment2(S.A,sens,minD);S.mm=r.mt;S.tun=r.tun;S.autoInstr=(S.yam&&S.yam.inst)||detectInstr(S.A,r.notes,r.mt);
+  if(S.det!=='classic'&&S.bp){let ns=S.bp.filter(n=>n.d>=Math.min(minD,0.06)).map(n=>({...n}));if(S.det==='melody'){const poly=/piano|guitar|organ|harp|marimba|accordion|bass|lead/.test(S.autoInstr||'')&&S.detLbl!=='solo la voz';ns=poly?topLine(ns):melodyPath(dropGhosts(ns))}
     ns.sort((a,b)=>a.t-b.t||a.midi-b.midi);S.notes=ns.map(n=>({midi:n.midi,t:n.t,d:n.d,cents:0}))}
   else S.notes=r.notes;
   if(S.det!=='all'&&$('#legato').checked)S.notes=legato(S.notes);
@@ -530,7 +542,7 @@ let src=[],raf=0,t0=0,mode='';
 function updBtns(){$('#pStop').disabled=!mode;$('#pOrig').classList.toggle('on',mode==='orig');$('#pNotes').classList.toggle('on',mode==='notes');instUI();const ip=$('#iPlay'),iv=$('#iVoz');if(ip){ip.classList.toggle('on',mode==='inst');ip.textContent=mode==='inst'?'■ Instrumental':'▶ Instrumental';iv.classList.toggle('on',mode==='voz');iv.textContent=mode==='voz'?'■ Voz aprox.':'▶ Voz aprox.'}}
 function stop(){src.forEach(s=>{try{s.stop()}catch(e){}});src=[];cancelAnimationFrame(raf);playT=-1;mode='';updBtns();draw()}
 // ---- Sonido de las notas: instrumentos reales (muestras grabadas del banco libre FluidR3) ----
-const INSTR=[['acoustic_grand_piano','Piano'],['acoustic_guitar_nylon','Guitarra (nylon)'],['acoustic_guitar_steel','Guitarra (acero)'],['electric_guitar_clean','Guitarra eléctrica'],['electric_bass_finger','Bajo'],['violin','Violín'],['cello','Chelo'],['flute','Flauta'],['trumpet','Trompeta'],['alto_sax','Saxofón'],['choir_aahs','Voces']];
+const INSTR=[['acoustic_grand_piano','Piano'],['acoustic_guitar_nylon','Guitarra (nylon)'],['acoustic_guitar_steel','Guitarra (acero)'],['electric_guitar_clean','Guitarra eléctrica'],['electric_bass_finger','Bajo'],['violin','Violín'],['cello','Chelo'],['flute','Flauta'],['trumpet','Trompeta'],['alto_sax','Saxofón'],['choir_aahs','Voces'],['electric_piano_1','Piano eléctrico'],['drawbar_organ','Órgano'],['orchestral_harp','Arpa'],['accordion','Acordeón'],['marimba','Marimba'],['acoustic_bass','Contrabajo'],['lead_1_square','Sintetizador']];
 const SF=['https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/','https://cdn.jsdelivr.net/gh/gleitz/midi-js-soundfonts@gh-pages/FluidR3_GM/'];
 const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],smp=new Map();
 const instName=k=>(INSTR.find(x=>x[0]===k)||[,'Piano'])[1];
@@ -540,7 +552,7 @@ function sample(inst,m){m=clampM(m);const k=inst+'|'+m;if(!smp.has(k))smp.set(k,
   for(const b of SF){try{const r=await fetch(b+inst+'-mp3/'+f);if(r.ok)return await decode(await r.arrayBuffer())}catch(e){}}smp.delete(k);return null})());return smp.get(k)}
 async function loadSet(inst,midis){const out=new Map();await Promise.all([...new Set(midis.map(clampM))].map(async m=>out.set(m,await sample(inst,m))));return out}
 function playSample(ctx,buf,when,d,inst,dest,vol=0.85){
-  const s=ctx.createBufferSource(),g=ctx.createGain(),rel=/violin|cello|flute|trumpet|sax|choir/.test(inst)?0.09:0.3;s.buffer=buf;s.connect(g);g.connect(dest||ctx.destination);
+  const s=ctx.createBufferSource(),g=ctx.createGain(),rel=/violin|cello|flute|trumpet|sax|choir|organ|accordion|lead/.test(inst)?0.09:0.3;s.buffer=buf;s.connect(g);g.connect(dest||ctx.destination);
   g.gain.setValueAtTime(vol,when);g.gain.setValueAtTime(vol,when+Math.max(0.03,d));g.gain.linearRampToValueAtTime(0,when+d+rel);
   s.start(when,0,Math.min(buf.duration,d+rel+0.05));return s}
 // Reconoce el instrumento por cómo suenan las notas: ataque, cómo se apagan, vibrato y brillo del sonido
@@ -557,6 +569,26 @@ function detectInstr(A,notes,mt){
   const D=med(dec),At=med(att),V=med(vib),C=med(cr),P=med(pm),Q=pm.slice().sort((a,b)=>a-b)[Math.floor(pm.length/4)],low=Q<45&&P<55;
   if(D<0.6&&At<70)return low?'electric_bass_finger':D>=0.3?'acoustic_grand_piano':C<3.5?'acoustic_guitar_nylon':'acoustic_guitar_steel';
   return low?'cello':C<2.4?'flute':V>0.14?'choir_aahs':V>0.06?'violin':C>6?'trumpet':'alto_sax';
+}
+// Reconoce el instrumento con IA (YAMNet de Google, entrenado con millones de sonidos etiquetados)
+const MPA='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14';let ytask=null;
+function yamnet(){if(!ytask){ytask=(async()=>{const m=await import(MPA+'/+esm'),fs=await m.FilesetResolver.forAudioTasks(MPA+'/wasm');
+  return m.AudioClassifier.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite'},maxResults:30,scoreThreshold:0.005})})();ytask.catch(()=>{ytask=null})}return ytask}
+const YMAP=[[/^(Piano|Keyboard \(musical\))$/,'acoustic_grand_piano'],[/^Electric piano$/,'electric_piano_1'],[/organ/i,'drawbar_organ'],[/^Electric guitar$/,'electric_guitar_clean'],
+  [/^(Acoustic guitar|Guitar|Strum|Steel guitar, slide guitar|Plucked string instrument|Mandolin|Banjo)$/,'acoustic_guitar_steel'],[/^Ukulele$/,'acoustic_guitar_nylon'],[/^Bass guitar$/,'electric_bass_finger'],[/^Double bass$/,'acoustic_bass'],
+  [/^Violin, fiddle$/,'violin'],[/^(Cello|Bowed string instrument|String section)$/,'cello'],[/^Flute$/,'flute'],[/^(Trumpet|Brass instrument|Trombone|French horn)$/,'trumpet'],[/^Saxophone$/,'alto_sax'],
+  [/^Harp$/,'orchestral_harp'],[/^Accordion$/,'accordion'],[/^(Marimba, xylophone|Glockenspiel|Vibraphone)$/,'marimba'],[/^Synthesizer$/,'lead_1_square'],
+  [/^(Singing|Choir|Male singing|Female singing|Child singing|Vocal music|A capella|Humming|Rapping|Yodeling)$/,'choir_aahs']];
+async function classifyInstr(x16){
+  const clf=await yamnet(),seg=32000,n=Math.min(14,Math.max(1,Math.floor(x16.length/seg))),acc={};let used=0;
+  for(let k=0;k<n;k++){const st=n===1?0:Math.floor((x16.length-seg)*k/(n-1)),part=x16.subarray(Math.max(0,st),Math.max(0,st)+seg);
+    let e=0;for(let i=0;i<part.length;i+=8)e+=part[i]*part[i];if(e/(part.length/8)<1e-6)continue;used++;
+    for(const r of clf.classify(part,16000))for(const c of ((r.classifications||[])[0]||{categories:[]}).categories)acc[c.categoryName]=(acc[c.categoryName]||0)+c.score;
+    await new Promise(r=>setTimeout(r))}
+  if(!used)return null;const sc={};for(const [name,v] of Object.entries(acc)){const m=YMAP.find(([re])=>re.test(name));if(m)sc[m[1]]=(sc[m[1]]||0)+v}
+  const rk=Object.entries(sc).sort((a,b)=>b[1]-a[1]);if(!rk.length)return null;
+  // si la voz domina pero hay un instrumento claro, la melodía es cantada; el instrumento queda como segunda opción
+  return {inst:rk[0][0],ranked:rk.map(([k,v])=>[k,v/used])};
 }
 function instUI(){const sel=$('#instSel'),o=sel.querySelector('option[value=auto]');o.textContent=S.autoInstr?'Automático ('+instName(S.autoInstr)+')':'Automático';
   $('#pNotes').innerHTML=(mode==='notes'?'■ ':'▶ ')+'Notas<span class="desk"> · '+instName(curInstr())+'</span>'}
@@ -582,7 +614,9 @@ async function pick(i,scroll){S.sel=i;const n=S.notes[i];render();if(scroll&&S.g
 // Carga de audio
 async function useBuffer(buf,name){stop();S.track=S.trackNext||guessTrack(name);S.trackNext=null;S.file=S.fileNext||null;S.fileNext=null;S.savedId=null;if(typeof user!=='undefined'&&user){$('#saveBtn').hidden=false;$('#saveBtn').textContent='Guardar en mis canciones'}S.buf=buf;S.name=name;S.dur=buf.duration;resetSong();S.A=null;S.mm=null;S.notes=[];$('#fname').textContent=name;setStatus('Preparando audio…');render();
   if(buf.duration>600)setStatus('Audio largo: el análisis puede tardar un poco…');
-  S.bp=null;S.detSrc=null;S.detLbl=null;const x=await toMono(buf);S.A=await analyze(x);resegment();setStatus(S.notes.length+' notas detectadas');wrap.scrollLeft=0;
+  S.bp=null;S.detSrc=null;S.detLbl=null;S.yam=null;const x=await toMono(buf);S.A=await analyze(x);
+  const b0=buf;setStatus('Reconociendo el instrumento…');try{const y=await Promise.race([classifyInstr(x),new Promise(r=>setTimeout(()=>r(null),15000))]);if(S.buf===b0)S.yam=y}catch(e){}
+  resegment();setStatus(S.notes.length+' notas detectadas');wrap.scrollLeft=0;
   if(S.det!=='classic'){if(S.srcMode==='voice')await runVoice();else await runAI(buf)}}
 async function loadFile(f){if(!f)return;setStatus('Leyendo '+f.name+'…');S.fileNext=f;
   try{const buf=await decode(await f.arrayBuffer());await useBuffer(buf,f.name)}catch(e){setStatus('No pude leer ese archivo. Prueba con MP3, WAV, M4A, OGG o un video MP4.',true)}}
@@ -595,8 +629,8 @@ $('#nEs').addEventListener('click',()=>setNot('es'));$('#nEn').addEventListener(
 $('#dm_melody').addEventListener('click',()=>setDet('melody'));$('#src_full').addEventListener('click',()=>setSrc('full'));$('#src_voice').addEventListener('click',()=>setSrc('voice'));srcUI();$('#dm_all').addEventListener('click',()=>setDet('all'));$('#dm_classic').addEventListener('click',()=>setDet('classic'));
 $('#spdSel').addEventListener('change',e=>{S.spd=+e.target.value;if(mode==='notes')play('notes')});
 $('#legato').addEventListener('change',()=>resegment());
-$('#sens').addEventListener('input',e=>{$('#vSens').textContent=e.target.value;resegment()});
-$('#minD').addEventListener('input',e=>{$('#vMin').textContent=e.target.value;resegment()});
+$('#sens').addEventListener('input',e=>{$('#vSens').textContent=e.target.value;rethreshold()});
+$('#minD').addEventListener('input',e=>{$('#vMin').textContent=e.target.value;rethreshold()});
 $('#copy').addEventListener('click',async()=>{const txt='Nota\tInicio (s)\tDuración (s)\n'+S.notes.map(n=>`${nm(n.midi)}\t${n.t.toFixed(2)}\t${n.d.toFixed(2)}`).join('\n');
   try{await navigator.clipboard.writeText(txt);$('#copy').textContent='Copiado'}catch(e){$('#copy').textContent='No se pudo copiar'}setTimeout(()=>$('#copy').textContent='Copiar lista',1600)});
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});

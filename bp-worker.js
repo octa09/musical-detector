@@ -17,7 +17,7 @@ onmessage=async e=>{
       const frames=[],onsets=[],contours=[];let lp=-1;
       await bp.evaluateModel(d.x,(f,o,c)=>{frames.push(...f);onsets.push(...o);contours.push(...c)},p=>{const q=Math.round(p*100);if(q!==lp){lp=q;say('Detectando notas con IA… '+q+'%')}});
       last={frames,onsets,contours};
-      postMessage({type:'done',notes:toNotes(0.5,0.3,11)});
+      postMessage({type:'done',notes:toNotes(d.onset??0.5,d.frame??0.3,d.minLen??5)});
     }else if(d.type==='notes'){
       if(!last)throw new Error('sin análisis');postMessage({type:'done',notes:toNotes(d.onset,d.frame,d.minLen)});
     }
